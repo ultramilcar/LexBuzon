@@ -2,24 +2,6 @@ name: Sondeo del buscador
 on: { push: { branches: [sondeo-actualizar] } }
 permissions: { contents: read }
 jobs:
-  windows:
-    runs-on: windows-latest
-    timeout-minutes: 15
-    strategy: { fail-fast: false, matrix: { v: ["1.0.0", "1.1.0"] } }
-    steps:
-      - uses: actions/checkout@v5
-      - shell: pwsh
-        run: |
-          curl.exe -sL -o i.exe https://github.com/ultramilcar/LexBuzon/releases/download/v${{ matrix.v }}/LexBuzon-Instalador.exe
-          Start-Process .\i.exe -ArgumentList "/S" -Wait
-          pip install -q websocket-client
-          foreach ($raiz in "HKCU:", "HKLM:") { $l = "$raiz\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"; New-Item -Force $l | Out-Null; New-ItemProperty -Force $l -Name "lexbuzon.exe" -Value "--remote-debugging-port=9222 --remote-allow-origins=*" | Out-Null }
-          $e = "$env:LOCALAPPDATA\LexBuzon\lexbuzon.exe"; "antes " + (Get-Item $e).VersionInfo.ProductVersion
-          Start-Process $e; Start-Sleep 15
-          $env:PYTHONUTF8 = "1"; python pruebas/sondeo.py
-          Start-Sleep 45
-          "despues " + (Get-Item $e).VersionInfo.ProductVersion
-          "abierto " + [bool](Get-Process lexbuzon -ErrorAction SilentlyContinue)
   telefono:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -40,8 +22,13 @@ jobs:
           sh = lambda c: subprocess.run(["adb", "shell", c], capture_output=True, text=True).stdout.strip()
           print(subprocess.run(["adb", "install", "/tmp/uno.apk"], capture_output=True, text=True).stdout); time.sleep(20)
           P = "com.bernardofunes.lexbuzon"; print(sh(f"am start -W -n {P}/.Principal")); time.sleep(15)
-          subprocess.run(["adb", "forward", "tcp:9222", "localabstract:webview_devtools_remote_" + sh(f"pidof {P}")])
-          l = json.load(urllib.request.urlopen("http://127.0.0.1:9222/json")); w = websocket.create_connection([x for x in l if "movil" in x["url"]][0]["webSocketDebuggerUrl"], suppress_origin=True, timeout=60)
+          for n in range(30):
+              try:
+                  subprocess.run(["adb", "forward", "tcp:9222", "localabstract:webview_devtools_remote_" + sh(f"pidof {P}")])
+                  l = json.load(urllib.request.urlopen("http://127.0.0.1:9222/json", timeout=5)); w = websocket.create_connection([x for x in l if "movil" in x["url"]][0]["webSocketDebuggerUrl"], suppress_origin=True, timeout=60); break
+              except Exception as e:
+                  print(n, type(e).__name__, sh(f"pidof {P}")); time.sleep(6)
+                  if n % 5 == 4: sh(f"am start -n {P}/.Principal")
           for q in ("version", "buscar_version"):
               w.send(json.dumps({"id": 1, "method": "Runtime.evaluate", "params": {"expression": f"import(new URL('../nucleo.js',location.href).href).then(m=>m.sistema('{q}')).then(v=>JSON.stringify(v),e=>'ERROR '+(e?.message||e))", "awaitPromise": True}}))
               while True:
