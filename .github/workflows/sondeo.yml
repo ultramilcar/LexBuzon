@@ -1,0 +1,32 @@
+name: Sondeo del buscador
+on: { push: { branches: [sondeo-actualizar] } }
+permissions: { contents: read }
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - shell: pwsh
+        run: |
+          curl.exe -s -D cab.txt -o r.json -A LexBuzon https://api.github.com/repos/ultramilcar/LexBuzon/releases/latest; Get-Content cab.txt | Select-String "HTTP|cache|age|ratelimit-re"
+          (Get-Content r.json -Raw | ConvertFrom-Json).tag_name
+          curl.exe -sL -o i.exe https://github.com/ultramilcar/LexBuzon/releases/download/v1.0.0/LexBuzon-Instalador.exe
+          Start-Process .\i.exe -ArgumentList "/S" -Wait
+          pip install -q websocket-client
+          foreach ($raiz in "HKCU:", "HKLM:") { $l = "$raiz\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"; New-Item -Force $l | Out-Null; New-ItemProperty -Force $l -Name "lexbuzon.exe" -Value "--remote-debugging-port=9222 --remote-allow-origins=*" | Out-Null }
+          Start-Process "$env:LOCALAPPDATA\LexBuzon\lexbuzon.exe"; Start-Sleep 15
+          $env:PYTHONUTF8 = "1"; python pruebas/sondeo.py
+  telefono:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          curl -s -D - -o r.json -A LexBuzon "https://api.github.com/repos/ultramilcar/LexBuzon/releases?per_page=30" | grep -iE "HTTP|cache|age:|ratelimit-re"; jq -r '.[].tag_name' r.json
+          # Lo mismo que hace el teléfono, con las mismas clases de Java para la red.
+          cat > P.java <<'J'
+          import java.net.*; import java.io.*;
+          public class P { public static void main(String[] a) throws Exception { HttpURLConnection h = (HttpURLConnection) new URL("https://api.github.com/repos/ultramilcar/LexBuzon/releases?per_page=30").openConnection(); h.setRequestProperty("User-Agent", "LexBuzon"); System.out.println(h.getResponseCode()); String t = new String(h.getInputStream().readAllBytes()); System.out.println(t.length() + " " + t.contains("android-v1.1.0")); } }
+          J
+          java P.java
