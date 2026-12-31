@@ -60,12 +60,6 @@ def toca(s, t="", largo=0, seg=15):
     js(f"(e=>{{const r=e.getBoundingClientRect(),b=document.querySelector('#barra:not([hidden])')?.getBoundingClientRect().top??innerHeight;if(!e.closest('#barra')&&(r.top<90||r.bottom>b-10))e.scrollIntoView({{block:'center'}})}})({q})"); time.sleep(0.35)
     x, y = js(f"(e=>{{const r=e.getBoundingClientRect();return [(r.left+r.width/2)*devicePixelRatio,(r.top+Math.min(r.height/2,60))*devicePixelRatio]}})({q})")
     sh(f"input swipe {x:.0f} {y:.0f} {x:.0f} {y:.0f} {largo}" if largo else f"input tap {x:.0f} {y:.0f}"); time.sleep(0.45)
-def desliza(t, a_la_derecha):
-    q = f"{BUSCA}('.riel',{json.dumps(t)})"
-    js(f"{q}.scrollIntoView({{block:'center'}})"); time.sleep(0.4)
-    x0, x1, y = js(f"(e=>{{const r=e.getBoundingClientRect(),d=devicePixelRatio;return [(r.left+40)*d,(r.right-40)*d,(r.top+r.height/2)*d]}})({q})")
-    if not a_la_derecha: x0, x1 = x1, x0
-    sh(f"input swipe {x0:.0f} {y:.0f} {x1:.0f} {y:.0f} 350"); time.sleep(0.8)
 def escribe(t): sh("input text '" + t.replace(" ", "%s") + "'"); time.sleep(0.4)
 atras = lambda: (sh("input keyevent 4"), time.sleep(0.8))
 def sin_teclado():
@@ -122,24 +116,25 @@ def entrada():
     toca("[data-modo=instante]"); foto("06-permiso", 1.2)
     if int(sh("getprop ro.build.version.sdk")) >= 33: ok("Android pide permiso para avisar", boton_android("allow", "permitir"))
     foto("07-bateria", 1.2); ok("pide la excepción de batería", boton_android("allow", "permitir"))
-    ok("muestra los correos", hay(".riel", "Certificación literal", 40)); foto("08-recibidos", 2.5)
+    ok("muestra los correos", hay(".correo", "Certificación literal", 40)); foto("08-recibidos", 2.5)
     ok("la contraseña no queda a la vista en ningún archivo", sh(f"run-as {P} grep -rl clave-de-prueba . ; echo fin").splitlines()[-1:] == ["fin"] and "./" not in sh(f"run-as {P} grep -rl clave-de-prueba ."))
     ok("el teclado y la barra respetan los bordes", js("getComputedStyle(document.documentElement).getPropertyValue('--arriba').trim()!='0px'"))
 
 @paso
 def tarjetas():
-    desliza("Certificación literal", True); ok("deslizar lo deja pendiente", hasta(lambda: js(f"{BUSCA}('.riel','Certificación literal').querySelector('.tarjeta').className.includes('pendiente')"), 8))
+    ok("dos tarjetas por línea", js("(l=>l.filter(t=>Math.abs(t.getBoundingClientRect().top-l[0].getBoundingClientRect().top)<2).length)([...document.querySelectorAll('.correo')])") == 2)
+    toca(".correo", "Certificación literal", largo=700); toca("#marcar"); ok("se deja pendiente desde la lista", hasta(lambda: js(f"{BUSCA}('.correo','Certificación literal').className.includes('pendiente')"), 8))
     ok("y queda marcado en el servidor", hasta(lambda: "Flagged" in en("INBOX", "Certificaci")[0] if en("INBOX", "Certificaci") else "Flagged" in en("INBOX", "partida")[0], 12))
-    time.sleep(1.5); desliza("Confirmación de reunión", False); ok("deslizar al otro lado pregunta antes de borrar", hay("dialog[open]")); foto("09-borrar"); toca("dialog button:not(.rojo)"); time.sleep(0.5)
-    js(f"{BUSCA}('.riel','Mario Zelaya').querySelector('.quitar').id='este'"); toca("#este"); toca("dialog .rojo"); ok("borrar en el teléfono lo pasa a la Papelera de Spaceship", hasta(lambda: en("Trash", "Agradecimiento") and not en("INBOX", "Agradecimiento"), 15)); foto("10-borrado", 0.3)
+    time.sleep(1.5); js(f"{BUSCA}('.correo','Confirmación de reunión').querySelector('.quitar').id='otro'"); toca("#otro"); ok("pregunta antes de borrar", hay("dialog[open]")); foto("09-borrar"); toca("dialog button:not(.rojo)"); time.sleep(0.5)
+    js(f"{BUSCA}('.correo','Mario Zelaya').querySelector('.quitar').id='este'"); toca("#este"); toca("dialog .rojo"); ok("borrar en el teléfono lo pasa a la Papelera de Spaceship", hasta(lambda: en("Trash", "Agradecimiento") and not en("INBOX", "Agradecimiento"), 15)); foto("10-borrado", 0.3)
     m = imap(); m.select("INBOX"); u = m.search(None, "SUBJECT", "entregado")[1][0].split()[0]; m.store(u, "+FLAGS", r"(\Deleted)"); m.expunge(); m.logout()
-    ok("lo borrado en Spaceship desaparece del teléfono", hasta(lambda: not js(f"!!{BUSCA}('.riel','Su envío fue entregado')"), 25))
-    toca(".riel", "Consulta sobre arrendamiento", largo=700); ok("mantener presionado elige", hay("#mover")); foto("11-eleccion"); atras()
+    ok("lo borrado en Spaceship desaparece del teléfono", hasta(lambda: not js(f"!!{BUSCA}('.correo','Su envío fue entregado')"), 25))
+    toca(".correo", "Consulta sobre arrendamiento", largo=700); ok("mantener presionado elige", hay("#mover")); foto("11-eleccion"); atras()
     ok("atrás quita la selección sin salir", js("document.querySelector('.eleccion').hidden") and P in foco())
 
 @paso
 def correo():
-    toca(".riel .tarjeta", "Certificación literal"); ok("abre el correo", hay(".marco")); foto("12-correo", 2)
+    toca(".correo", "Certificación literal"); ok("abre el correo", hay(".marco")); foto("12-correo", 2)
     toca("#exportar"); foto("13-exportar"); toca("dialog button", "Guardar en Descargas")
     l = hasta(lambda: (lambda x: x if len(x) == 2 else None)([y for y in sh("ls /sdcard/Download/LexBuzon").splitlines() if y.endswith((".pdf", ".eml"))]), 60)
     if not ok("exporta el PDF y el original", l): foto("13-falla")
@@ -152,11 +147,11 @@ def correo():
     hay("#exportar:not(.ocupado)"); time.sleep(1); toca("#exportar"); toca("dialog .fuerte"); ok("ofrece compartir el PDF", hasta(lambda: re.search("resolver|chooser", foco(), re.I), 45)); foto("14-compartir", 1.5); atras(); hasta(lambda: "Principal" in foco(), 8)
     toca("#imprimir"); ok("abre la impresión de Android", hasta(lambda: "printspooler" in foco(), 30)); foto("15-imprimir", 6); atras(); hasta(lambda: "Principal" in foco(), 8)
     toca(".adjunto", "Partida"); toca("dialog button", "Guardar"); ok("guarda un adjunto", hasta(lambda: "Partida de nacimiento.pdf" in sh("ls /sdcard/Download/LexBuzon"), 30))
-    atras(); ok("atrás vuelve a la lista", hay("h1", "Recibidos")); toca(".riel .tarjeta", "Su estado de cuenta"); hay(".marco"); foto("16-con-diseno", 2); atras()
+    atras(); ok("atrás vuelve a la lista", hay("h1", "Recibidos")); toca(".correo", "Su estado de cuenta"); hay(".marco"); foto("16-con-diseno", 2); atras()
 
 @paso
 def enviar():
-    toca(".riel .tarjeta", "Confirmación de reunión"); hay(".marco"); time.sleep(0.8); toca("#contestar"); hay("#editor"); time.sleep(1.2); escribe("Confirmado para el viernes"); foto("17-contestar", 1)
+    toca(".correo", "Confirmación de reunión"); hay(".marco"); time.sleep(0.8); toca("#contestar"); hay("#editor"); time.sleep(1.2); escribe("Confirmado para el viernes"); foto("17-contestar", 1)
     ok("los botones de enviar quedan sobre el teclado", js("(r=>r.bottom<=innerHeight+1&&r.height>0)(document.querySelector('#enviar').getBoundingClientRect())"))
     toca("#enviar"); ok("envía y deja copia en Enviados", hasta(lambda: en("Sent", "Re: Confirm"), 25)); foto("18-enviado", 0.4); hasta(lambda: not js("!!document.querySelector('#editor')"), 8); atras(); hay("h1", "Recibidos")
 
@@ -194,30 +189,41 @@ def avisos():
 @paso
 def actualizar():
     d = open(f"{APK}/prueba.apk", "rb").read()
-    lista = json.dumps([{"tag_name": "v9.9.9", "assets": []}, {"tag_name": f"android-v{V}", "assets": [{"name": "LexBuzon.apk", "browser_download_url": "http://127.0.0.1:8099/LexBuzon.apk", "digest": "sha256:" + hashlib.sha256(d).hexdigest()}]}]).encode()
+    archivo = {"name": "LexBuzon.apk", "browser_download_url": "http://127.0.0.1:8099/LexBuzon.apk", "digest": "sha256:" + hashlib.sha256(d).hexdigest()}
+    lista = [{"tag_name": "v9.9.9", "assets": []}]
+    documento = json.dumps({"version": V, "sha256": hashlib.sha256(d).hexdigest()}).encode()
     class S(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
-            b = lista if "json" in self.path else d; self.send_response(200); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+            b = documento if "android.json" in self.path else json.dumps(lista).encode() if "lista.json" in self.path else d; self.send_response(200); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
         def log_message(self, *a): pass
     threading.Thread(target=http.server.ThreadingHTTPServer(("127.0.0.1", 8099), S).serve_forever, daemon=True).start()
     abrir(); toca("#barra [data-k=mas]"); toca(".losa", "Ajustes")
     if not hay("#version-nueva", V, 9): toca("#revisar-version")
     ok("encuentra la versión nueva", hay("#version-nueva", V) or "settings" in foco())
-    if "settings" not in foco(): foto("27-version"); toca("#revisar-version")
+    foto("27-version"); ok("la encuentra aunque la lista de GitHub venga atrasada", js("import(new URL('../nucleo.js',location.href).href).then(m=>m.sistema('buscar_version')).then(v=>v?.version)") == V)
+    lista.append({"tag_name": f"android-v{V}", "assets": [archivo]})
+    if "settings" not in foco(): toca("#revisar-version")
     ok("lleva al permiso para instalar", hasta(lambda: "settings" in foco(), 10)); foto("27-permiso-instalar", 1); sh(f"appops set {P} REQUEST_INSTALL_PACKAGES allow"); time.sleep(1); atras(); ok("Android pide confirmar la actualización", boton_android("update", "actualizar", "install", seg=40))
     boton_android("update anyway", "install without scanning", seg=5)
     ok("se actualiza sola", hasta(lambda: f"versionName={V}" in sh(f"dumpsys package {P}"), 60)); time.sleep(2)
-    ok("conserva la cuenta y los correos", abrir() and hay(".riel", "Certificación literal", 30)); llega("Despues de actualizar"); ok("y sigue recibiendo", hay(".riel", "Despues de actualizar", 30)); foto("28-actualizada")
+    ok("conserva la cuenta y los correos", abrir() and hay(".correo", "Certificación literal", 30)); llega("Despues de actualizar"); ok("y sigue recibiendo", hay(".correo", "Despues de actualizar", 30)); foto("28-actualizada")
 
 @paso
 def aspecto():
     toca("#barra [data-k=archivos]"); foto("29-archivos", 1); toca("#barra [data-k=mas]"); toca(".losa", "Modo claro"); foto("30-claro-mas", 1); toca("#barra [data-k=recibidos]"); foto("31-claro", 1)
     sh("settings put system accelerometer_rotation 0"); sh("settings put system user_rotation 1"); foto("32-horizontal", 3); sh("settings put system user_rotation 0"); time.sleep(2)
-    sh("settings put system font_scale 1.3"); foto("33-letra-grande", 3); toca(".riel .tarjeta", "Certificación literal"); hay(".marco"); foto("33-letra-grande-correo", 2); toca("#contestar"); foto("33-letra-grande-contestar", 2.5); libre(); toca("#barra [data-k=mas]"); foto("33-letra-grande-mas", 1); toca("#barra [data-k=recibidos]"); sh("settings put system font_scale 1.0"); time.sleep(1.5)
+    sh("settings put system font_scale 1.3"); foto("33-letra-grande", 3); toca(".correo", "Certificación literal"); hay(".marco"); foto("33-letra-grande-correo", 2); toca("#contestar"); foto("33-letra-grande-contestar", 2.5); libre(); toca("#barra [data-k=mas]"); foto("33-letra-grande-mas", 1); toca("#barra [data-k=recibidos]"); sh("settings put system font_scale 1.0"); time.sleep(1.5)
     inicio(); sh(f"am force-stop {P}"); sh(f"am start -n {P}/.Principal"); foto("34-inicio", 0.25); foto("35-abriendo", 1); foto("35-abierta", 3); t = sh(f"am force-stop {P}; am start -W -n {P}/.Principal"); print(re.findall("TotalTime.*", t)); unir()
-    sh("svc wifi disable; svc data disable"); time.sleep(3); ok("sin internet siguen los correos guardados", hay(".riel")); foto("36-sin-red", 2); sh("svc wifi enable; svc data enable")
+    sh("svc wifi disable; svc data disable"); time.sleep(3); ok("sin internet siguen los correos guardados", hay(".correo")); foto("36-sin-red", 2); sh("svc wifi enable; svc data enable")
     print(sh(f"dumpsys meminfo {P} | grep -E 'TOTAL PSS|TOTAL:'")); inicio()
     sh("input swipe 540 1900 540 500 200"); foto("37-icono", 1.5)
+
+@paso
+def github():
+    """Una 1.0.0 con las direcciones verdaderas debe encontrar lo que esté publicado hoy."""
+    adb("uninstall", P); print(adb("install", f"{APK}/publica.apk", t=180)); sh(f"am start -W -n {P}/.Principal"); time.sleep(3); unir()
+    v = js("import(new URL('../nucleo.js',location.href).href).then(m=>m.sistema('buscar_version')).then(v=>v?.version||'ninguna',e=>'ERROR '+(e?.message||e))"); print("  publicada:", v)
+    ok("encuentra la versión publicada en GitHub", re.fullmatch(r"\d+\.\d+\.\d+", v or "") and tuple(map(int, v.split("."))) > (1, 0, 0))
 
 adb("wait-for-device"); sh("while [ \"$(getprop sys.boot_completed)\" != 1 ]; do sleep 1; done", 200)
 for p in (9993, 9465, 8099, 8098): print(adb("reverse", f"tcp:{p}", f"tcp:{p}"))

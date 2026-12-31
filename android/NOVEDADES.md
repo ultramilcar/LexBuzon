@@ -1,3 +1,5 @@
-- En Adjuntar puede elegir archivos de Google Drive: una copia, o el enlace con el nombre del archivo.
-- LexBuzon solo puede ver y copiar lo que hay en su Drive; no puede cambiarlo ni borrarlo. Se desconecta desde Ajustes.
-- Los documentos de Google se adjuntan convertidos a PDF, Word, Excel o PowerPoint.
+- Todos los correos van en tarjetas de dos por línea, más delgadas y altas; en Ajustes puede ponerlas de tres por línea. Los sin abrir y los pendientes siguen primero.
+- Mantenga presionada una tarjeta para marcarla pendiente, trasladarla o borrar varias a la vez (sustituye al gesto de deslizar).
+- Colores nuevos: grises oscuros sin negro absoluto y, como únicos claros, blanco grisáceo y titanio. Los colores de estado se conservan: verde sin abrir, ámbar pendiente.
+- Diseño plano: sin sombras, degradados ni relieves, también en el icono.
+- Buscar actualización consulta dos fuentes y dice qué versión tiene instalada; si no logra consultar, lo avisa en vez de decir que está al día.

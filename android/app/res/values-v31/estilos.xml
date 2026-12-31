@@ -3,7 +3,7 @@
     <style name="Tema" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/fondo</item>
         <item name="android:colorBackground">@color/fondo</item>
-        <item name="android:colorAccent">#9BA8AB</item>
+        <item name="android:colorAccent">#CFD0D4</item>
         <item name="android:windowSplashScreenBackground">@color/fondo</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/inicio</item>
         <item name="android:windowLayoutInDisplayCutoutMode">always</item>

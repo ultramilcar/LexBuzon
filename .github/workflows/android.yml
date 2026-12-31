@@ -1,7 +1,7 @@
 name: LexBuzon para Android
 on:
   push:
-    branches: ["**", "!capturas*"]
+    branches: ["**", "!capturas*", "!versiones"]
     paths: ["android/**", "nucleo/**", "ui/**", "pruebas/**", "Cargo.*", ".github/workflows/android.yml"]
   workflow_dispatch:
 permissions:
@@ -54,8 +54,9 @@ jobs:
           android/construir.sh "arm64-v8a armeabi-v7a" android/salida/LexBuzon-sin-firmar.apk
           DEPURABLE=1 android/construir.sh x86_64 /tmp/prueba.apk
           DEPURABLE=1 VERSION=0.9.0 VERSIONES=http://127.0.0.1:8099/lista.json android/construir.sh x86_64 /tmp/antigua.apk
+          DEPURABLE=1 VERSION=1.0.0 android/construir.sh x86_64 /tmp/publica.apk
           keytool -genkeypair -keystore /tmp/p.p12 -storepass pruebas -alias p -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Pruebas"
-          for f in prueba antigua; do "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks /tmp/p.p12 --ks-pass pass:pruebas --out android/salida/$f.apk /tmp/$f.apk; done
+          for f in prueba antigua publica; do "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks /tmp/p.p12 --ks-pass pass:pruebas --out android/salida/$f.apk /tmp/$f.apk; done
           rm -f android/salida/*.idsig; ls -la android/salida
       - name: Comprobar la firma
         env:
@@ -157,3 +158,4 @@ jobs:
           fi
           echo "Firma: $(huella LexBuzon.apk)"; sha256sum LexBuzon.apk
           gh release create "android-v$v" LexBuzon.apk --title "LexBuzon $v para Android" --notes-file android/NOVEDADES.md --target "$GITHUB_SHA" --latest=false
+          .github/anotar.sh android "$v" LexBuzon.apk

@@ -1,7 +1,7 @@
 name: LexBuzon
 on:
   push:
-    branches: ["**", "!capturas*"]
+    branches: ["**", "!capturas*", "!versiones"]
     paths-ignore: ["android/**", "ui/movil/**", "pruebas/telefono.py", "pruebas/recorrido_movil.py", ".github/workflows/android.yml", "README.md"]
   workflow_dispatch:
 permissions:
@@ -53,6 +53,11 @@ jobs:
       - name: Pruebas
         run: |
           cargo test --locked --release
+          if ($LASTEXITCODE) { exit 1 }
+      - name: El buscador de actualizaciones, contra GitHub de verdad
+        run: |
+          $env:LEXBUZON_RED = '1'
+          cargo test --locked --release -p lexbuzon version_publicada -- --nocapture
           if ($LASTEXITCODE) { exit 1 }
       - name: Conexión segura con Spaceship (sin iniciar sesión)
         continue-on-error: true
@@ -111,3 +116,4 @@ jobs:
           if gh release view "v$v" >/dev/null 2>&1; then echo "La versión $v ya está publicada."; exit 0; fi
           if [ "$CON_DRIVE" != si ]; then echo "::warning::Falta el permiso de Drive: la versión $v queda lista, sin publicar."; exit 0; fi
           gh release create "v$v" LexBuzon-Instalador.exe --title "LexBuzon $v" --notes-file NOVEDADES.md --target "$GITHUB_SHA"
+          .github/anotar.sh windows "$v" LexBuzon-Instalador.exe

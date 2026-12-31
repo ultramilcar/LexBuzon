@@ -55,38 +55,66 @@ public class Actualizador extends BroadcastReceiver {
         HttpURLConnection h = (HttpURLConnection) new URL(u).openConnection();
         h.setConnectTimeout(12_000);
         h.setReadTimeout(30_000);
+        h.setUseCaches(false);
+        h.setRequestProperty("Cache-Control", "no-cache");
         h.setRequestProperty("User-Agent", "LexBuzon");
-        if (h.getResponseCode() != 200) throw new IOException("GitHub respondió " + h.getResponseCode() + ".");
+        if (h.getResponseCode() != 200) throw new IOException("GitHub no respondió la consulta (" + h.getResponseCode() + "). Intente de nuevo en unos minutos.");
         return h;
     }
 
-    /** null si ya se tiene la última. */
-    static Nueva buscar(Context c) throws IOException {
-        String t;
-        try (InputStream i = ir(c.getString(R.string.versiones)).getInputStream()) {
+    /** Pide un documento sin aceptar copias guardadas en el camino. */
+    private static String pedir(String u) throws IOException {
+        try (InputStream i = ir(u + (u.contains("?") ? "&" : "?") + "t=" + System.currentTimeMillis() / 1000).getInputStream()) {
             java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
             Archivos.copiar(i, o);
-            t = new String(o.toByteArray(), StandardCharsets.UTF_8);
+            return new String(o.toByteArray(), StandardCharsets.UTF_8);
+        }
+    }
+
+    /** La más nueva de la lista de publicaciones, o null si ninguna supera a la instalada. */
+    private static Nueva deLaLista(Context c) throws IOException, JSONException {
+        Nueva mejor = null;
+        JSONArray l = new JSONArray(pedir(c.getString(R.string.versiones)));
+        for (int n = 0; n < l.length(); n++) {
+            JSONObject r = l.getJSONObject(n);
+            String e = r.optString("tag_name");
+            if (!e.matches("android-v\\d+\\.\\d+\\.\\d+") || r.optBoolean("draft") || r.optBoolean("prerelease")) continue;
+            String v = e.substring(9);
+            if (!mayor(v, mejor == null ? version(c) : mejor.version)) continue;
+            JSONArray a = r.getJSONArray("assets");
+            for (int k = 0; k < a.length(); k++) {
+                JSONObject x = a.getJSONObject(k);
+                String h = x.optString("digest");
+                if (x.getString("name").equals("LexBuzon.apk") && h.startsWith("sha256:")) mejor = new Nueva(v, x.getString("browser_download_url"), h.substring(7));
+            }
+        }
+        return mejor;
+    }
+
+    /** La misma respuesta por otro camino: un documento que se escribe al publicar y que no tiene límite de consultas. */
+    private static Nueva delDocumento(Context c) throws IOException, JSONException {
+        JSONObject d = new JSONObject(pedir(c.getString(R.string.version_publicada)));
+        String v = d.getString("version");
+        if (!v.matches("\\d+\\.\\d+\\.\\d+")) throw new IOException("GitHub respondió algo inesperado.");
+        return mayor(v, version(c)) ? new Nueva(v, "https://github.com/ultramilcar/LexBuzon/releases/download/android-v" + v + "/LexBuzon.apk", d.getString("sha256")) : null;
+    }
+
+    /** null si ya se tiene la última: solo se afirma si alguna de las dos fuentes contestó. */
+    static Nueva buscar(Context c) throws IOException {
+        IOException falla = null;
+        try {
+            Nueva n = deLaLista(c);
+            if (n != null) return n;
+        } catch (IOException e) {
+            falla = e instanceof java.net.UnknownHostException ? new IOException("No se pudo consultar GitHub. Revise su conexión a internet.") : e;
+        } catch (JSONException e) {
+            falla = new IOException("GitHub respondió algo inesperado.");
         }
         try {
-            Nueva mejor = null;
-            JSONArray l = new JSONArray(t);
-            for (int n = 0; n < l.length(); n++) {
-                JSONObject r = l.getJSONObject(n);
-                String e = r.optString("tag_name");
-                if (!e.matches("android-v\\d+\\.\\d+\\.\\d+") || r.optBoolean("draft") || r.optBoolean("prerelease")) continue;
-                String v = e.substring(9);
-                if (!mayor(v, mejor == null ? version(c) : mejor.version)) continue;
-                JSONArray a = r.getJSONArray("assets");
-                for (int k = 0; k < a.length(); k++) {
-                    JSONObject x = a.getJSONObject(k);
-                    String h = x.optString("digest");
-                    if (x.getString("name").equals("LexBuzon.apk") && h.startsWith("sha256:")) mejor = new Nueva(v, x.getString("browser_download_url"), h.substring(7));
-                }
-            }
-            return mejor;
-        } catch (JSONException e) {
-            throw new IOException("GitHub respondió algo inesperado.");
+            return delDocumento(c);
+        } catch (IOException | JSONException e) {
+            if (falla != null) throw falla;
+            return null;
         }
     }
 

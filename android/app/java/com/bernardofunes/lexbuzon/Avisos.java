@@ -17,7 +17,7 @@ import org.json.JSONObject;
 /** Notificaciones de correo nuevo y cómo se vigila el buzón: "instante", "rato" o "no". */
 final class Avisos {
     static final String CORREO = "correo", VIGILA = "vigila";
-    private static final int COLOR = 0xFF4A5C6A;
+    private static final int COLOR = 0xFF454444;
 
     static String modo(Context c) {
         return Nucleo.ajustes(c).getString("avisos", "rato");

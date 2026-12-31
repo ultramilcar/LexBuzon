@@ -3,21 +3,22 @@
 @font-face { font-family: Poppins; src: url(fonts/poppins-latin-500-normal.woff2) format("woff2"); font-weight: 500 700; }
 @font-face { font-family: Heros; src: url(fonts/texgyreheros-regular.woff2) format("woff2"); }
 
-/* Paleta: #06141B #11212D #253745 #4A5C6A #9BA8AB #CCD0CF. Verde, ámbar y rojo apagados solo señalan estados. */
+/* Paleta: #0A0A0A #161616 #1D1C1C #232323 #2C2C2C #363636 #454444 y, como únicos claros, #EDEEF0 y #CFD0D4.
+   Plano: sin sombras, degradados ni relieves. Verde, ámbar y rojo apagados solo señalan estados. */
 :root {
-  --fondo: #06141b; --panel: #11212d; --cara: #213241; --cara-alta: #263a49; --hundido: #0b1b25;
-  --linea: rgb(74 92 106 / .5); --borde: rgb(155 168 171 / .1); --tenue: #9ba8ab; --texto: #ccd0cf; --titulo: #dfe2e1;
-  --fuerte: #ccd0cf; --sobre-fuerte: #06141b; --enlace: #a9c4d4; --reposo: #4a5c6a;
-  --verde: #6fa58a; --ambar: #c39d5c; --rojo: #c9807a; --rojo-fondo: rgb(181 100 95 / .16);
-  --sombra: 0 10px 26px rgb(0 6 10 / .42); --relieve: inset 0 1px 0 rgb(204 208 207 / .07);
+  --fondo: #161616; --panel: #1d1c1c; --tarjeta: #232323; --cara: #232323; --cara-alta: #2c2c2c; --hundido: #2c2c2c; --circulo: #363636;
+  --linea: #363636; --reposo: #454444; --tenue: rgb(207 208 212 / .68); --texto: #cfd0d4; --titulo: #edeef0;
+  --fuerte: #edeef0; --sobre-fuerte: #161616; --enlace: #edeef0; --velo: rgb(10 10 10 / .7);
+  --verde: #6fa58a; --ambar: #c39d5c; --rojo: #c9807a; --rojo-fondo: rgb(181 100 95 / .16); --rojo-fuerte: #8c3f3a;
   --suave: cubic-bezier(.2, .8, .25, 1);
   color-scheme: dark;
 }
+/* Claro: fondo gris titanio y tarjetas blancas; lo que va dentro de una tarjeta vuelve al titanio. */
 [data-tema="claro"] {
-  --fondo: #ccd0cf; --panel: #d7dad9; --cara: #e1e4e3; --cara-alta: #e9ebea; --hundido: #c1c6c6;
-  --linea: rgb(74 92 106 / .3); --borde: rgb(74 92 106 / .14); --tenue: #435460; --texto: #11212d; --titulo: #06141b;
-  --fuerte: #253745; --sobre-fuerte: #e1e4e3; --enlace: #1f4e70; --reposo: #9ba8ab;
+  --fondo: #cfd0d4; --panel: #edeef0; --tarjeta: #edeef0; --cara: #edeef0; --cara-alta: #edeef0; --hundido: #edeef0; --circulo: #cfd0d4;
+  --linea: rgb(69 68 68 / .22); --reposo: rgb(69 68 68 / .45); --tenue: rgb(54 54 54 / .84); --texto: #1d1c1c; --titulo: #0a0a0a;
+  --fuerte: #232323; --sobre-fuerte: #edeef0; --enlace: #0a0a0a; --velo: rgb(10 10 10 / .5);
   --verde: #4b8567; --ambar: #a67a30; --rojo: #96403a; --rojo-fondo: rgb(150 64 58 / .12);
-  --sombra: 0 10px 24px rgb(37 55 69 / .17); --relieve: inset 0 1px 0 rgb(255 255 255 / .5);
   color-scheme: light;
 }
+[data-tema="claro"] :is(.panel, .cara, .ficha, .cuerpo, .destinatarios, .papel-escribir, .hoja-escribir, .tarjeta-entrada, .encabezado, .espacio, .tarjeta-cuenta, .eleccion, .herramientas, .formato, .sugeridos, dialog) { --cara: #cfd0d4; --cara-alta: #cfd0d4; --hundido: #cfd0d4; }

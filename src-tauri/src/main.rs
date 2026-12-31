@@ -87,7 +87,7 @@ fn main() {
                 .min_inner_size(820., 560.)
                 .center()
                 .theme(Some(tauri::Theme::Dark))
-                .background_color(tauri::webview::Color(6, 20, 27, 255))
+                .background_color(tauri::webview::Color(22, 22, 22, 255))
                 .visible(!en_silencio)
                 // El título lleva la cantidad de correos sin abrir.
                 .on_document_title_changed(|v, t| drop(v.set_title(&t)))

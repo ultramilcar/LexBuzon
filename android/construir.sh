@@ -9,7 +9,7 @@ SDK=${ANDROID_HOME:?}; BT=$SDK/build-tools/35.0.0; JAR=$SDK/platforms/android-35
 V=${VERSION:-$(tr -d '[:space:]' < version.txt)}; IFS=. read -r a b c <<< "$V"; CODIGO=$((a * 10000 + b * 100 + c))
 O=$PWD/obra; rm -rf "$O"/{res,gen,clases,dex,assets,apk}; mkdir -p "$O"/{res,gen,clases,dex,assets/ui,apk/lib}
 cp -r app/res/. "$O/res"
-[ -z "${VERSIONES:-}" ] || sed -i "s#https://api.github.com[^<]*#$VERSIONES#" "$O/res/values/estilos.xml"
+[ -z "${VERSIONES:-}" ] || sed -i "s#https://api.github.com[^<]*#$VERSIONES#; s#https://raw.githubusercontent.com[^<]*#${VERSIONES%/*}/android.json#" "$O/res/values/estilos.xml"
 cp app/AndroidManifest.xml "$O/"
 [ -z "${VERSIONES:-}" ] || sed -i 's/usesCleartextTraffic="false"/usesCleartextTraffic="true"/' "$O/AndroidManifest.xml"
 # Solo lo que usa el teléfono.

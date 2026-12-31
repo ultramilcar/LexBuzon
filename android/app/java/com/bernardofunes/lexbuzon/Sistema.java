@@ -113,7 +113,7 @@ final class Sistema {
     }
 
     void tema(boolean oscuro) {
-        v.raiz.setBackgroundColor(oscuro ? 0xFF06141B : 0xFFCCD0CF);
+        v.raiz.setBackgroundColor(oscuro ? 0xFF161616 : 0xFFCFD0D4);
         WindowInsetsController c = v.getWindow().getInsetsController();
         if (c != null) c.setSystemBarsAppearance(oscuro ? 0 : WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS, WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS);
     }

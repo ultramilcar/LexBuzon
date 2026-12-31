@@ -1,10 +1,10 @@
-// Correos en tarjetas: grandes las que faltan atender, en dos columnas las ya abiertas.
+// Correos en tarjetas, siempre en cuadrícula de dos o tres por línea; primero los que faltan atender.
 import { $, $$, alFinal, aviso, con, esc, espera, fecha, mal, nodo, nombreDe, orden, plural, ponerFoto, preguntar } from "../nucleo.js";
 import { icono } from "../iconos.js";
 import { actual, carpeta, carpetaId, dibujarBarra, estado, ir, nombreCarpeta, NOMBRES, pedirClave, recargarResumen, vibrar, volver } from "./app.js";
 
 const PAGINA = 40;
-const filtros = [["", "Todos"], ["sin_abrir", "Sin abrir"], ["pendientes", "Pendientes"], ["adjuntos", "Con adjuntos"]];
+const filtros = [["", "Todos"], ["sin_abrir", "Sin abrir"], ["pendientes", "Pendientes"], ["adjuntos", "Adjuntos"]];
 export const estadoDe = (m) => (!m.visto ? "sin-abrir" : m.pendiente ? "pendiente" : "abierto");
 const ROTULO = { "sin-abrir": "Sin abrir", pendiente: "Pendiente", abierto: "" };
 const DEFINITIVO = ["papelera", "spam", "borradores"];
@@ -22,64 +22,36 @@ export async function eliminar(ids, boton) {
 
 export const encabezado = (titulo, { atras, extra = "", sub = true } = {}) => `<header class="cabecera">${atras ? `<button class="redondo" data-atras aria-label="Volver">${icono("atras")}</button>` : `<span class="logo"><img src="../img/monograma.png" alt=""></span>`}<div class="titulo"><h1>${esc(titulo)}</h1>${sub ? `<p></p>` : ""}</div>${extra}</header>`;
 
-/** Tarjeta de un correo. `chica`: para la cuadrícula de dos columnas. */
-export function tarjeta(m, { chica, abrir, quitar, donde }) {
+/** Tarjeta de un correo. */
+export function tarjeta(m, { abrir, quitar, donde }) {
   const suyo = m.papel === "enviados" || m.papel === "borradores" || m.de.correo === estado.resumen.cuenta.correo;
   const persona = suyo ? m.para[0] || { nombre: "", correo: "" } : m.de;
   const quien = suyo ? `Para ${m.para.length ? nombreDe(m.para[0]) : "—"}${m.para.length > 1 ? ` y ${m.para.length - 1} más` : ""}` : nombreDe(m.de);
   const e = estadoDe(m), signos = `${m.respondido ? icono("contestar") : ""}${m.adjuntos ? icono("adjunto") : ""}`;
-  const t = nodo(`<div class="riel ${chica ? "chica" : ""}" data-id="${m.id}">
-    ${chica ? "" : `<div class="debajo derecha">${icono("pendiente")}<b>${m.pendiente ? "Quitar pendiente" : "Pendiente"}</b></div><div class="debajo izquierda"><b>Borrar</b>${icono("papelera")}</div>`}
-    <article class="tarjeta ${e}" role="button" tabindex="0" aria-label="${esc(`${quien}, ${m.asunto || "sin asunto"}, ${ROTULO[e] || "abierto"}`)}"><div class="cara">
+  const t = nodo(`<article class="tarjeta correo ${e}" data-id="${m.id}" role="button" tabindex="0" aria-label="${esc(`${quien}, ${m.asunto || "sin asunto"}, ${ROTULO[e] || "abierto"}`)}"><div class="cara">
       <span class="foto"></span>
-      <div class="datos"><h3>${esc(quien)}</h3><time>${esc(fecha(m.fecha))}</time></div>
+      <h3>${esc(quien)}</h3><time>${esc(fecha(m.fecha))}</time>
       <p class="asunto">${esc(m.asunto || "(sin asunto)")}</p>
-      ${chica ? "" : `<p class="extracto">${esc(m.extracto)}</p>`}
-      <div class="pie">${ROTULO[e] ? `<span class="estado">${ROTULO[e]}</span>` : ""}${donde ? `<span class="estado neutro">${esc(donde)}</span>` : ""}<span class="signos">${signos}</span></div>
+      ${ROTULO[e] || donde || signos ? `<div class="pie">${ROTULO[e] ? `<span class="estado">${ROTULO[e]}</span>` : ""}${donde ? `<span class="estado neutro">${esc(donde)}</span>` : ""}<span class="signos">${signos}</span></div>` : ""}
       <button class="quitar" aria-label="Borrar">${icono("papelera")}</button>
       <span class="marca">${icono("bien")}</span>
-    </div></article></div>`);
+    </div></article>`);
   ponerFoto($(".foto", t), persona);
   $(".quitar", t).onclick = (ev) => { ev.stopPropagation(); quitar(ev.currentTarget); };
-  $(".tarjeta", t).onclick = abrir;
-  $(".tarjeta", t).onkeydown = (ev) => { if (ev.key === "Enter" && ev.target === ev.currentTarget) abrir(); };
+  t.onclick = abrir;
+  t.onkeydown = (ev) => { if (ev.key === "Enter" && ev.target === ev.currentTarget) abrir(); };
   return t;
 }
 
-/** Deslizar una tarjeta grande: a la derecha, pendiente; a la izquierda, borrar. */
-function deslizable(t, derecha, izquierda, puede) {
-  const c = $(".tarjeta", t);
-  let x0, y0, dx = 0, va = null, listo = false;
-  t.addEventListener("touchstart", (e) => { if (e.touches.length > 1 || !puede()) return void (va = false); x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; va = null; c.style.transition = "none"; }, { passive: true });
-  t.addEventListener("touchmove", (e) => {
-    if (va === false) return;
-    const x = e.touches[0].clientX - x0, y = e.touches[0].clientY - y0;
-    if (va === null) { if (Math.abs(x) < 10 && Math.abs(y) < 10) return; va = Math.abs(x) > Math.abs(y) * 1.4; if (!va) return; t.dispatchEvent(new Event("desliza")); }
-    e.preventDefault();
-    dx = x;
-    const w = t.clientWidth, tope = w * 0.3, ya = Math.abs(dx) > tope;
-    if (ya !== listo) { listo = ya; if (ya) vibrar(); }
-    t.classList.toggle("a-derecha", dx > 0); t.classList.toggle("a-izquierda", dx < 0); t.classList.toggle("decidido", ya);
-    c.style.transform = `translateX(${Math.sign(dx) * Math.min(Math.abs(dx), tope + (Math.abs(dx) - tope) * 0.3)}px)`;
-  }, { passive: false });
-  const fin = () => {
-    c.style.transition = ""; c.style.transform = "";
-    setTimeout(() => t.classList.remove("a-derecha", "a-izquierda", "decidido"), 220);
-    if (va && listo) (dx > 0 ? derecha : izquierda)();
-    va = null; listo = false;
-  };
-  t.addEventListener("touchend", fin);
-  t.addEventListener("touchcancel", () => { listo = false; fin(); });
-}
 function mantener(t, f) {
   let r;
   const no = () => clearTimeout(r);
   t.addEventListener("touchstart", () => { r = setTimeout(() => { vibrar(); f(); t.dataset.largo = "1"; }, 430); }, { passive: true });
-  ["touchend", "touchcancel", "desliza"].forEach((e) => t.addEventListener(e, no));
+  ["touchend", "touchcancel"].forEach((e) => t.addEventListener(e, no));
   t.addEventListener("touchmove", (e) => { const o = e.touches[0]; if (!t.origen) t.origen = [o.clientX, o.clientY]; if (Math.hypot(o.clientX - t.origen[0], o.clientY - t.origen[1]) > 9) no(); }, { passive: true });
   t.addEventListener("touchend", () => { t.origen = null; });
   // El toque que sigue a mantener presionado no debe abrir el correo.
-  t.addEventListener("click", (e) => { if (t.dataset.largo) { delete t.dataset.largo; e.stopPropagation(); e.preventDefault(); } }, true);
+  t.addEventListener("click", (e) => { if (t.dataset.largo) { delete t.dataset.largo; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
 }
 
 /** Jalar hacia abajo para buscar correos nuevos. */
@@ -117,12 +89,19 @@ export async function verLista(p, d, yo) {
   const caja = $(".tarjetas", p), rollo = $(".rollo", p), pie = $(".eleccion", p);
 
   // ── Selección ──
+  async function pendientes(ids, valor) {
+    await orden("marcar", { ids, marca: "pendiente", valor });
+    const nuevos = ids.filter((i) => !mostrados.find((m) => m.id === i)?.visto);
+    if (valor && nuevos.length) await orden("marcar", { ids: nuevos, marca: "visto", valor: true });
+    aviso(valor ? (ids.length === 1 ? "Quedó pendiente de contestar." : `${ids.length} correos quedaron pendientes.`) : ids.length === 1 ? "Ya no está pendiente." : "Ya no están pendientes.");
+    quitarDe(ids);
+  }
   const quitarDe = (ids) => { ids.forEach((i) => elegidos.delete(i)); terminar(); };
   function terminar() { yo.eligiendo = false; elegidos.clear(); marcar(); }
   function elegir(id) { if (!yo.eligiendo) { yo.eligiendo = true; elegidos.clear(); } elegidos.has(id) ? elegidos.delete(id) : elegidos.add(id); if (!elegidos.size) yo.eligiendo = false; marcar(); }
   function marcar() {
     p.classList.toggle("eligiendo", !!yo.eligiendo);
-    $$(".riel", caja).forEach((t) => t.classList.toggle("elegida", elegidos.has(+t.dataset.id)));
+    $$(".correo", caja).forEach((t) => t.classList.toggle("elegida", elegidos.has(+t.dataset.id)));
     pie.hidden = !yo.eligiendo;
     if (yo.eligiendo) {
       const ids = () => [...elegidos], n = elegidos.size;
@@ -132,6 +111,7 @@ export async function verLista(p, d, yo) {
       ac("elegir-todos", "seleccionar", n >= total ? "Ninguno" : "Todos", "", async () => { if (n >= total) return terminar(); cuantos = Math.max(total, PAGINA); await cargar(); elegidos = new Set(mostrados.map((m) => m.id)); marcar(); });
       if (definitivo) ac("devolver", "devolver", papel === "spam" ? "No es spam" : "Recuperar", "", (x) => con(x, async () => { const l = ids(); await orden("devolver", { ids: l }); aviso(l.length === 1 ? "Correo recuperado." : `${l.length} correos recuperados.`); quitarDe(l); }));
       else if (papel !== "borradores") ac("mover", "trasladar", "Trasladar", "", () => { const l = ids(); ir("destino", { ids: l, listo: () => quitarDe(l) }); });
+      if (papel === "recibidos" || enArchivo) { const v = !mostrados.filter((m) => elegidos.has(m.id)).every((m) => m.pendiente); ac("marcar", "pendiente", v ? "Pendiente" : "Quitar", v ? "" : "puesto", (x) => con(x, () => pendientes(ids(), v))); }
       ac("borrar", "papelera", definitivo || papel === "borradores" ? "Eliminar" : "Borrar", "rojo", async (x) => { const l = ids(); if (await (definitivo || papel === "borradores" ? eliminar : borrar)(l, x)) quitarDe(l); });
       pie.replaceChildren(...b);
     }
@@ -140,19 +120,15 @@ export async function verLista(p, d, yo) {
   }
 
   function hacer(m) {
-    const chica = !(papel === "recibidos" || enArchivo) || !(!m.visto || m.pendiente);
     const t = tarjeta(m, {
-      chica,
       abrir: () => (yo.eligiendo ? elegir(m.id) : m.papel === "borradores" ? ir("redactar", { borrador: m.id }) : ir("correo", { id: m.id })),
       quitar: async (x) => { if (await (DEFINITIVO.includes(m.papel) ? eliminar : borrar)([m.id], x)) t.classList.add("sale"); },
     });
-    t.chica = chica;
     mantener(t, () => elegir(m.id));
-    if (!chica) deslizable(t, async () => { try { await orden("marcar", { ids: [m.id], marca: "pendiente", valor: !m.pendiente }); if (!m.visto && !m.pendiente) await orden("marcar", { ids: [m.id], marca: "visto", valor: true }); aviso(m.pendiente ? "Ya no está pendiente." : "Quedó pendiente de contestar."); } catch (e) { mal(e); } }, async () => { if (await borrar([m.id])) t.classList.add("sale"); }, () => !yo.eligiendo);
     return t;
   }
 
-  const firma = (m) => JSON.stringify([m.visto, m.pendiente, m.respondido, m.adjuntos, m.extracto, fecha(m.fecha), m.papel]);
+  const firma = (m) => JSON.stringify([m.visto, m.pendiente, m.respondido, m.adjuntos, fecha(m.fecha), m.papel]);
   async function cargar() {
     const v = ++vez, k = c();
     if (!k) { mostrados = []; total = 0; return pintar(); }
@@ -165,7 +141,7 @@ export async function verLista(p, d, yo) {
     pintar();
   }
   function pintar() {
-    const hay = new Map($$(".riel:not(.sale)", caja).map((t) => [+t.dataset.id, t])), primera = !hay.size;
+    const hay = new Map($$(".correo:not(.sale)", caja).map((t) => [+t.dataset.id, t])), primera = !hay.size;
     let previo = null;
     $$(".grupo", caja).forEach((g) => g.remove());
     mostrados.forEach((m, i) => {
@@ -184,7 +160,7 @@ export async function verLista(p, d, yo) {
       previo = t;
     });
     hay.forEach((t) => t.remove());
-    $$(".riel.sale", caja).forEach((t) => setTimeout(() => t.remove(), 220));
+    $$(".correo.sale", caja).forEach((t) => setTimeout(() => t.remove(), 220));
     const grandes = mostrados.filter((m) => !m.visto || m.pendiente).length;
     if ((papel === "recibidos" || enArchivo) && !d.filtro && grandes) {
       caja.prepend(nodo(`<h2 class="grupo">Por atender</h2>`));
@@ -245,7 +221,7 @@ export async function verBusqueda(p, d) {
     if (yo !== vez) return;
     total = r.total;
     caja.replaceChildren(...r.mensajes.map((m) => {
-      const t = tarjeta(m, { chica: true, donde: m.papel === "recibidos" ? "" : NOMBRES[m.papel] || m.carpeta_nombre, abrir: () => (m.papel === "borradores" ? ir("redactar", { borrador: m.id }) : ir("correo", { id: m.id })), quitar: async (x) => { if (await (DEFINITIVO.includes(m.papel) ? eliminar : borrar)([m.id], x)) cargar(); } });
+      const t = tarjeta(m, { donde: m.papel === "recibidos" ? "" : NOMBRES[m.papel] || m.carpeta_nombre, abrir: () => (m.papel === "borradores" ? ir("redactar", { borrador: m.id }) : ir("correo", { id: m.id })), quitar: async (x) => { if (await (DEFINITIVO.includes(m.papel) ? eliminar : borrar)([m.id], x)) cargar(); } });
       return t;
     }));
     $(".cuenta", p).textContent = plural(total, "resultado", "resultados");

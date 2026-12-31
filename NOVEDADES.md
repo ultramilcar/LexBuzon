@@ -1,4 +1,4 @@
-- Botón de Google Drive al redactar: busque sus archivos sin instalar nada de Google y adjunte una copia o ponga el enlace con el nombre del archivo.
-- LexBuzon solo puede ver y copiar lo que hay en su Drive; no puede cambiarlo ni borrarlo. Se desconecta desde Ajustes.
-- Los documentos de Google se adjuntan convertidos a PDF, Word, Excel o PowerPoint.
-- Las listas largas siguen cargando sin detenerse y los correos muy pesados muestran antes su contenido.
+- Colores nuevos: grises oscuros sin negro absoluto y, como únicos claros, blanco grisáceo y titanio. Los colores de estado se conservan: verde sin abrir, ámbar pendiente.
+- Diseño plano: sin sombras, degradados ni relieves, también en el icono.
+- Buscar actualización consulta dos fuentes y dice qué versión tiene instalada; si no logra consultar, lo avisa en vez de decir que está al día.
+- Al pasar rápido de una pantalla a otra ya no aparece un aviso de error.

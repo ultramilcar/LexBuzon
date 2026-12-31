@@ -71,7 +71,7 @@ export async function verMas(p) {
     losa("papelera", "Papelera", plural(cu("papelera"), "correo", "correos"), () => ir("lista", { papel: "papelera" }));
     losa(oscuro ? "sol" : "luna", oscuro ? "Modo claro" : "Modo oscuro", "Cambiar apariencia", () => { tema(oscuro ? "claro" : "oscuro"); pintar(); });
     r.carpetas.filter((x) => x.papel === "otra" && x.elegible).forEach((x) => losa("otra", x.nombre, plural(x.total, "correo", "correos"), () => ir("lista", { carpeta: x.id })));
-    losa("ajustes", "Ajustes", estado.nueva ? "Hay una versión nueva" : "Firma, avisos y cuentas", () => ir("ajustes", {}), `doble ${estado.nueva ? "con-aviso" : ""}`);
+    losa("ajustes", "Ajustes", estado.nueva ? "Hay una versión nueva" : "Firma, avisos y cuentas", () => ir("ajustes", {}), estado.nueva ? "con-aviso" : "");
     c.scrollTop = alto;
     $(".tarjeta-cuenta", c).onclick = async () => {
       if (r.conexion === "clave") return pedirClave();
@@ -92,6 +92,7 @@ export async function verAjustes(p) {
     <section class="panel"><h2>Avisarme de correos nuevos</h2><div class="opciones" id="modos">${opciones(modo)}</div></section>
     <section class="panel"><h2>Al enviar</h2><label class="campo"><span>Nombre que verán en sus correos</span><input id="mi-nombre" value="${esc(c.nombre)}" spellcheck="false" autocapitalize="words"></label><div class="campo"><span>Firma al pie de los correos</span><div id="firma" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Firma"></div></div><button class="boton fuerte ancho" id="guardar-firma">Guardar</button></section>
     <section class="panel"><h2>Cuentas</h2><div class="opciones">${estado.cuentas.map((x) => `<div class="opcion ${x.correo === c.correo ? "elegida" : ""}"><span><b>${esc(x.nombre)}</b><small>${esc(x.correo)}</small></span>${x.correo === c.correo ? "" : `<button class="boton chico" data-usar="${esc(x.correo)}">Usar</button>`}<button class="redondo chico" data-quitar="${esc(x.correo)}" aria-label="Desvincular">${icono("salir")}</button></div>`).join("")}</div><button class="boton ancho" id="otra">${icono("mas")}Agregar otra cuenta</button></section>
+    <section class="panel"><h2>Tarjetas por línea</h2><div class="pareja" id="por-linea" role="radiogroup">${["2", "3"].map((n) => `<button role="radio" data-n="${n}"><span class="muestra">${"<i></i>".repeat(+n)}</span>${n === "2" ? "Dos" : "Tres"}</button>`).join("")}</div></section>
     <section class="panel">${interruptor("a-fotos", "Buscar fotos de las personas", "Consulta Gravatar con un código del correo, no con la dirección", a.buscar_fotos !== false)}</section>
     <section class="panel"><h2>LexBuzon ${esc(version)}</h2><p class="nota" id="version-nueva"></p><button class="boton ancho" id="revisar-version">${icono("actualizar")}<span>Buscar actualización</span></button></section></div></div>`).children);
   $("[data-atras]", p).onclick = () => volver();
@@ -108,6 +109,9 @@ export async function verAjustes(p) {
     estado.cuentas = await orden("cuentas");
     aviso("Guardado.");
   });
+  const linea = (n) => { document.documentElement.dataset.tarjetas = n; $$("[data-n]", p).forEach((b) => { b.classList.toggle("activo", b.dataset.n === n); b.ariaChecked = b.dataset.n === n; }); };
+  linea(document.documentElement.dataset.tarjetas);
+  $$("[data-n]", p).forEach((b) => (b.onclick = () => { linea(b.dataset.n); try { localStorage.setItem("tarjetas", b.dataset.n); } catch {} }));
   $("#a-fotos", p).onchange = (e) => ajustar({ buscar_fotos: e.target.checked }).catch(mal);
   $$("[data-usar]", p).forEach((b) => (b.onclick = () => usarCuenta(b.dataset.usar)));
   $$("[data-quitar]", p).forEach((b) => (b.onclick = async () => {
@@ -145,6 +149,6 @@ export async function revisarVersion(avisar) {
     estado.nueva = await sistema("buscar_version");
     pintarVersion();
     dibujarBarra();
-    if (avisar && !estado.nueva) aviso("Ya tiene la última versión.");
+    if (avisar && !estado.nueva) aviso(`Ya tiene la última versión, la ${await sistema("version")}.`);
   } catch (e) { if (avisar) mal(e); }
 }

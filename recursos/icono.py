@@ -10,25 +10,18 @@ LETRA = f"<style>@font-face{{font-family:H;src:url(data:font/woff2;base64,{heros
 def icono(nombre=False, chico=False):
     """Un buzón de esquinas suaves con la carta entrando por la ranura en V."""
     g = 26 if chico else 15
-    lineas = f'<path d="M168 {164 if chico else 158}H344" stroke="#4A5C6A" stroke-width="{g}" stroke-linecap="round"/>'
+    lineas = f'<path d="M168 {164 if chico else 158}H344" stroke="#454444" stroke-width="{g}" stroke-linecap="round"/>'
     if not chico:
-        lineas += '<path d="M168 200H292" stroke="#9BA8AB" stroke-width="15" stroke-linecap="round"/>'
-    letrero = '<text x="256" y="412" font-family="H" font-size="70" fill="#CCD0CF" text-anchor="middle" letter-spacing="-.5">LexBuzon</text>' if nombre else ""
+        lineas += '<path d="M168 200H292" stroke="#454444" stroke-opacity=".45" stroke-width="15" stroke-linecap="round"/>'
+    letrero = '<text x="256" y="412" font-family="H" font-size="70" fill="#EDEEF0" text-anchor="middle" letter-spacing="-.5">LexBuzon</text>' if nombre else ""
     return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs>
-<linearGradient id="f" x2="0" y2="1"><stop stop-color="#253745"/><stop offset="1" stop-color="#11212D"/></linearGradient>
-<linearGradient id="b" x2="0" y2="1"><stop stop-color="#1B2C39"/><stop offset="1" stop-color="#06141B"/></linearGradient>
-<linearGradient id="c" x2=".4" y2="1"><stop stop-color="#E2E5E4"/><stop offset="1" stop-color="#AEB8BA"/></linearGradient>
-<linearGradient id="o" x2="0" y2="1"><stop stop-color="#6B7D8A"/><stop offset="1" stop-color="#253745"/></linearGradient>
-<clipPath id="r"><rect x="20" y="20" width="472" height="472" rx="118"/></clipPath>
-<filter id="s" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dy="-6" stdDeviation="9" flood-color="#02090D" flood-opacity=".65"/></filter></defs>
-<g clip-path="url(#r)"><rect width="512" height="512" fill="url(#f)"/>
-<rect x="104" y="92" width="304" height="300" rx="34" fill="url(#c)"/>{lineas}
-<path d="M0 196Q22 196 44 209L228 {316 if not chico else 322}Q256 {331 if not chico else 338} 284 {316 if not chico else 322}L468 209Q490 196 512 196V512H0Z" fill="url(#b)" filter="url(#s)"/>
-<path d="M0 196Q22 196 44 209L228 {316 if not chico else 322}Q256 {331 if not chico else 338} 284 {316 if not chico else 322}L468 209Q490 196 512 196" fill="none" stroke="#4A5C6A" stroke-width="{10 if chico else 4}"/>{letrero}</g>
-<rect x="23" y="23" width="466" height="466" rx="115" fill="none" stroke="url(#o)" stroke-width="{12 if chico else 6}"/></svg>'''
+<clipPath id="r"><rect x="20" y="20" width="472" height="472" rx="118"/></clipPath></defs>
+<g clip-path="url(#r)"><rect width="512" height="512" fill="#454444"/>
+<rect x="104" y="92" width="304" height="300" rx="34" fill="#EDEEF0"/>{lineas}
+<path d="M0 196Q22 196 44 209L228 {316 if not chico else 322}Q256 {331 if not chico else 338} 284 {316 if not chico else 322}L468 209Q490 196 512 196V512H0Z" fill="#2C2C2C"/>{letrero}</g></svg>'''
 
 def bmp(png, bmp, w, h):
-    subprocess.run(["convert", png, "-resize", f"{w}x{h}!", "-background", "#06141B", "-flatten", "-type", "TrueColor", f"BMP3:{bmp}"], check=True)
+    subprocess.run(["convert", png, "-resize", f"{w}x{h}!", "-background", "#161616", "-flatten", "-type", "TrueColor", f"BMP3:{bmp}"], check=True)
 
 with sync_playwright() as p:
     n = p.chromium.launch()
@@ -52,14 +45,14 @@ with sync_playwright() as p:
     foto(svg(icono(nombre=True), 512), 512, 512, f"{A}/icono-con-nombre.png")
     # Android: el dibujo llega a los bordes y el teléfono le da la forma. Lo importante queda en el centro.
     res = f"{R}/android/app/res/drawable-nodpi"
-    ancho = icono().split("<rect x=\"23\"")[0].replace(' clip-path="url(#r)"', "", 1).replace('viewBox="0 0 512 512"', 'viewBox="-90 -76 692 692"', 1) + "</svg>"
-    ancho = ancho.replace('<rect width="512" height="512"', '<rect x="-90" y="-76" width="692" height="692"').replace("M0 196Q22 196", "M-200 196H0Q22 196").replace('196 512 196V512H0Z"', '196 512 196H712V712H-200Z"').replace('196 512 196" fill="none"', '196 512 196H712" fill="none"')
+    ancho = icono().replace(' clip-path="url(#r)"', "", 1).replace('viewBox="0 0 512 512"', 'viewBox="-90 -76 692 692"', 1)
+    ancho = ancho.replace('<rect width="512" height="512"', '<rect x="-90" y="-76" width="692" height="692"').replace("M0 196Q22 196", "M-200 196H0Q22 196").replace('196 512 196V512H0Z"', '196 512 196H712V712H-200Z"')
     foto(svg(ancho, 432), 432, 432, f"{res}/icono_frente.png")
     foto(svg(icono(), 480), 480, 480, f"{res}/inicio_img.png")
     caja = "display:flex;align-items:center;justify-content:center;flex-direction:column;width:100%;height:100%"
-    foto(f'<div style="{caja};background:linear-gradient(#11212D,#06141B)">{svg(icono(nombre=True), 420)}<img src="data:image/png;base64,{mono}" style="width:130px;margin-top:260px;opacity:.75"></div>', 656, 1256, "/tmp/l.png")
+    foto(f'<div style="{caja};background:#161616">{svg(icono(nombre=True), 420)}<img src="data:image/png;base64,{mono}" style="width:130px;margin-top:260px;opacity:.75"></div>', 656, 1256, "/tmp/l.png")
     bmp("/tmp/l.png", f"{R}/src-tauri/instalador/lateral.bmp", 164, 314)
     foto(f'<div style="{caja};background:#fff;align-items:flex-end;padding-right:24px;box-sizing:border-box">{svg(icono(), 200)}</div>', 600, 228, "/tmp/h.png")
     bmp("/tmp/h.png", f"{R}/src-tauri/instalador/cabecera.bmp", 150, 57)
-    foto('<div style="background:#CCD0CF;padding:20px;display:flex;gap:20px;align-items:center;width:900px;height:320px;box-sizing:border-box">' + svg(icono(nombre=True), 256) + svg(icono(), 256) + svg(icono(chico=True), 48) + svg(icono(chico=True), 32) + svg(icono(chico=True), 16) + "</div>", 900, 320, "/tmp/muestra.png")
+    foto('<div style="background:#CFD0D4;padding:20px;display:flex;gap:20px;align-items:center;width:900px;height:320px;box-sizing:border-box">' + svg(icono(nombre=True), 256) + svg(icono(), 256) + svg(icono(chico=True), 48) + svg(icono(chico=True), 32) + svg(icono(chico=True), 16) + "</div>", 900, 320, "/tmp/muestra.png")
     n.close()

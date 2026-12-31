@@ -15,7 +15,7 @@ public class Atento extends Service {
         Avisos.canales(this);
         PendingIntent abrir = PendingIntent.getActivity(this, 0, new Intent(this, Principal.class), PendingIntent.FLAG_IMMUTABLE);
         Notification n = new Notification.Builder(this, Avisos.VIGILA)
-                .setSmallIcon(R.drawable.aviso).setColor(0xFF4A5C6A)
+                .setSmallIcon(R.drawable.aviso).setColor(0xFF454444)
                 .setContentTitle("Atento a sus correos").setContentText("Se cambia en Ajustes de LexBuzon")
                 .setOngoing(true).setShowWhen(false).setContentIntent(abrir).build();
         try {

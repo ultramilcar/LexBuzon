@@ -113,7 +113,7 @@ fn conversion(mime: &str, como: &str) -> Option<(&'static str, &'static str)> {
 }
 
 const REGRESO: &str = r##"<!DOCTYPE html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>LexBuzon</title>
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:linear-gradient(#11212d,#06141b 60%);color:#ccd0cf;font:16px/1.5 Poppins,'Segoe UI',Roboto,sans-serif}main{max-width:340px;padding:32px;text-align:center}h1{font:400 26px Helvetica,Arial,sans-serif;margin:0 0 8px}p{margin:0;color:#9ba8ab}a{display:block;margin-top:26px;padding:15px;border-radius:16px;background:#ccd0cf;color:#06141b;text-decoration:none}</style>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#161616;color:#edeef0;font:16px/1.5 Poppins,'Segoe UI',Roboto,sans-serif}main{max-width:340px;padding:32px;text-align:center}h1{font:400 26px Helvetica,Arial,sans-serif;margin:0 0 8px}p{margin:0;color:#cfd0d4}a{display:block;margin-top:26px;padding:15px;border-radius:16px;background:#edeef0;color:#161616;text-decoration:none}</style>
 <main><h1>TITULO</h1><p>TEXTO</p>BOTON</main></html>"##;
 
 fn contestar(mut c: TcpStream, codigo: &str, titulo: &str, texto: &str) {

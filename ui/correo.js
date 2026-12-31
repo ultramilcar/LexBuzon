@@ -28,13 +28,13 @@ export function marco(limpio, { remotas = false, alTeclear, escribir = () => {},
   const s = getComputedStyle(document.documentElement), v = (n) => s.getPropertyValue(n).trim();
   const papel = !limpio.sencillo;
   const f = nodo(`<iframe class="marco ${papel ? "papel" : ""}" sandbox="allow-same-origin" title="Contenido del correo"></iframe>`);
-  const texto = papel ? "#06141B" : v("--texto"), enlace = papel ? "#1F4E70" : v("--enlace");
+  const texto = papel ? "#1D1C1C" : v("--texto"), enlace = papel ? "#1F4E70" : v("--enlace");
   f.srcdoc = `<!DOCTYPE html><html><head>${politica(remotas)}<style>
     html{color-scheme:${papel || claro ? "light" : "dark"};overflow:hidden}
     body{margin:0;${papel ? "padding:22px 24px;" : ""}color:${texto};font:15px/1.65 Poppins,"Segoe UI",sans-serif;overflow-wrap:anywhere;background:transparent;display:flow-root}
-    a{color:${enlace}} img{max-width:100%;height:auto} img.sin-imagen{display:none} table{max-width:100%} pre{white-space:pre-wrap;font:inherit}
+    a{color:${enlace};text-underline-offset:2px} img{max-width:100%;height:auto} img.sin-imagen{display:none} table{max-width:100%} pre{white-space:pre-wrap;font:inherit}
     .texto{white-space:pre-wrap} .cita,blockquote{opacity:.72} blockquote{margin:12px 0 0 2px;padding-left:14px;border-left:2px solid ${v("--linea")}} body>:first-child{margin-top:0}
-    ${papel ? "" : `body *{color:inherit!important;background:transparent!important;font-family:inherit!important} body a{color:${enlace}!important}`}
+    ${papel ? "" : `body *{color:inherit!important;background:transparent!important;font-family:inherit!important} body a{color:${enlace}!important;text-decoration:underline!important}`}
     </style></head><body>${limpio.html}</body></html>`;
   f.onload = () => {
     const d = f.contentDocument;
@@ -105,7 +105,7 @@ export function armar(ed, cita, reenvia) {
   let texto = ed.innerText.replace(/\u00a0/g, " ").replace(/\n{3,}/g, "\n\n").trim() + (cita ? `\n\n${nodo(`<div>${linea.replace(/<br>/g, "\n")}</div>`).textContent}\n${(c.innerText || c.textContent).trim().split("\n").map((l) => (reenvia ? l : `> ${l}`)).join("\n")}` : "");
   // En la versión sin formato se ve también a dónde lleva cada enlace.
   ed.querySelectorAll("a[href]").forEach((a) => { const t = a.textContent.trim(), u = a.getAttribute("href"); if (t && !u.includes(t) && !texto.includes(`<${u}>`)) texto = texto.replace(t, () => `${t} <${u}>`); });
-  const html = `<div style="font-family:Poppins,'Segoe UI',Arial,sans-serif;font-size:15px;line-height:1.6;color:#06141B">${ed.innerHTML}</div>${cita ? `<div style="margin-top:18px;font-family:Arial,sans-serif;font-size:13px;color:#4A5C6A">${linea}</div><blockquote style="margin:8px 0 0;padding-left:12px;border-left:2px solid #9BA8AB">${h}</blockquote>` : ""}`;
+  const html = `<div style="font-family:Poppins,'Segoe UI',Arial,sans-serif;font-size:15px;line-height:1.6;color:#1D1C1C">${ed.innerHTML}</div>${cita ? `<div style="margin-top:18px;font-family:Arial,sans-serif;font-size:13px;color:#454444">${linea}</div><blockquote style="margin:8px 0 0;padding-left:12px;border-left:2px solid #CFD0D4">${h}</blockquote>` : ""}`;
   return { html, texto };
 }
 

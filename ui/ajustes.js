@@ -111,6 +111,6 @@ export async function revisarVersion(avisar) {
     estado.nueva = await sistema("buscar_version");
     pintarVersion();
     dibujarLateral();
-    if (avisar && !estado.nueva) aviso("Ya tiene la última versión.");
+    if (avisar && !estado.nueva) aviso(`Ya tiene la última versión, la ${await sistema("version")}.`);
   } catch (e) { if (avisar) mal(e); }
 }

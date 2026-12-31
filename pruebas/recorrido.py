@@ -15,7 +15,7 @@ with sync_playwright() as p:
     g.on("pageerror", lambda e: malos.append(f"error: {e}")); g.on("console", lambda m: m.type == "error" and "Failed to load resource" not in m.text and print("consola:", m.text))
     def foto(s, ms=550): g.wait_for_timeout(ms); g.screenshot(path=f"{C}/{s}.png")
     if not WIN: g.goto("http://127.0.0.1:8787/")
-    g.wait_for_selector("form"); foto("01-entrada", 900)
+    g.wait_for_selector("form"); g.evaluate('()=>{new MutationObserver((l)=>l.forEach((c)=>c.addedNodes.forEach((n)=>n.classList?.contains("mal")&&(window.__rojos??=[]).push(n.textContent)))).observe(document.querySelector("#avisos"),{childList:true})}'); foto("01-entrada", 900)
     g.fill("[name=nombre]", "Ana Ejemplo"); g.fill("[name=correo]", "ana@prueba.test"); g.fill("[name=clave]", "mala")
     g.click("summary"); g.fill("[name=imap]", "127.0.0.1"); g.fill("[name=puerto_imap]", "9993"); g.fill("[name=smtp]", "127.0.0.1"); g.fill("[name=puerto_smtp]", "9465")
     g.click(".ancho"); g.wait_for_selector(".error:not([hidden])", timeout=20000); foto("02-clave-mala")
@@ -73,5 +73,6 @@ with sync_playwright() as p:
     g.click(".item:has-text('Ajustes')"); foto("30-ajustes")
     g.click("#cambiar-tema"); foto("31-ajustes-claro"); g.click(".item:has-text('Recibidos')"); foto("32-claro", 1200); abrir("Confirmación de reunión"); foto("33-correo-claro"); g.click("#volver"); g.wait_for_timeout(300)
     g.click("#cambiar-ancho"); foto("34-angosto-claro", 900); g.click("#cambiar-tema"); WIN or g.set_viewport_size({"width": 900, "height": 620}); foto("35-chico", 900); g.locator(".tarjeta").first.click(); g.wait_for_selector(".marco"); foto("36-chico-correo", 800)
+    malos += [f"aviso rojo: {t}" for t in g.evaluate("window.__rojos||[]")]
     WIN or n.close()
 print("\n".join(malos) or "TODO BIEN"); sys.exit(bool(malos))

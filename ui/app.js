@@ -24,13 +24,12 @@ export async function ir(nombre, datos = {}, { reemplazar = false, volver = fals
   if (v?.salir && !(await v.salir())) return false;
   if (v && !reemplazar && !volver) historia.push({ nombre: v.nombre, datos: v.datos, alto: $(".rollo", $("#principal"))?.scrollTop || 0 });
   if (historia.length > 40) historia.shift();
-  const p = $("#principal");
-  p.classList.remove("entra");
-  p.replaceChildren();
+  // Cada pantalla tiene su propia caja: lo que termine tarde en la anterior ya no toca la nueva.
+  const p = nodo(`<div class="vista"></div>`);
+  $("#principal").replaceChildren(p);
   estado.vista = { nombre, datos };
   const yo = estado.vista;
   Object.assign(yo, (await VISTAS[nombre](p, datos)) || {});
-  void p.offsetWidth;
   p.classList.add("entra");
   dibujarLateral();
   return true;
@@ -104,6 +103,8 @@ export function tema(t) {
   try { localStorage.setItem("tema", t); } catch {}
   sistema("tema", { oscuro: t !== "claro" }).catch(() => {});
   dibujarLateral();
+  const i = $("#a-oscuro");
+  if (i) i.checked = t !== "claro";
   estado.vista?.alCambiarTema?.();
 }
 

@@ -120,28 +120,28 @@ pub fn documento(d: &Datos) -> Result<String, String> {
 @font-face{{font-family:Poppins;src:url(data:font/woff2;base64,{p4})}}
 @font-face{{font-family:Poppins;font-weight:500 900;src:url(data:font/woff2;base64,{p5})}}
 @font-face{{font-family:Heros;src:url(data:font/woff2;base64,{h})}}
-@page{{size:letter;margin:18mm 17mm 20mm;@bottom-left{{content:"{pie}";font:7.5pt Poppins,sans-serif;color:#4A5C6A}}@bottom-right{{content:"Página " counter(page) " de " counter(pages);font:7.5pt Poppins,sans-serif;color:#4A5C6A}}}}
+@page{{size:letter;margin:18mm 17mm 20mm;@bottom-left{{content:"{pie}";font:7.5pt Poppins,sans-serif;color:#454444}}@bottom-right{{content:"Página " counter(page) " de " counter(pages);font:7.5pt Poppins,sans-serif;color:#454444}}}}
 *{{box-sizing:border-box}}
 html{{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
-body{{margin:0;background:#fff;color:#06141B;font:9.5pt/1.5 Poppins,sans-serif}}
-h1{{font:400 17pt/1.2 Heros,Arial,sans-serif;margin:0 0 4mm;padding-bottom:3mm;border-bottom:1.5pt solid #253745}}
-h2{{font:400 12pt/1.3 Heros,Arial,sans-serif;margin:8mm 0 2.5mm;color:#253745;break-after:avoid}}
+body{{margin:0;background:#fff;color:#161616;font:9.5pt/1.5 Poppins,sans-serif}}
+h1{{font:400 17pt/1.2 Heros,Arial,sans-serif;margin:0 0 4mm;padding-bottom:3mm;border-bottom:1.5pt solid #2C2C2C}}
+h2{{font:400 12pt/1.3 Heros,Arial,sans-serif;margin:8mm 0 2.5mm;color:#2C2C2C;break-after:avoid}}
 table.d{{width:100%;border-collapse:collapse}}
-table.d>tbody>tr>th{{width:46mm;text-align:left;vertical-align:top;font-weight:400;color:#4A5C6A;padding:1.2mm 4mm 1.2mm 0}}
+table.d>tbody>tr>th{{width:46mm;text-align:left;vertical-align:top;font-weight:400;color:#454444;padding:1.2mm 4mm 1.2mm 0}}
 table.d>tbody>tr>td{{padding:1.2mm 0;overflow-wrap:anywhere}}
-table.d>tbody>tr{{border-bottom:.4pt solid #CCD0CF}}
+table.d>tbody>tr{{border-bottom:.4pt solid #CFD0D4}}
 b{{font-weight:500}}
 .cuerpo{{position:relative;contain:paint;padding:1mm 0;overflow-wrap:anywhere;font-size:10pt}}
 .lista{{width:100%;border-collapse:collapse;font-size:8.5pt}}
-.lista th{{text-align:left;font-weight:400;color:#4A5C6A;border-bottom:.6pt solid #9BA8AB;padding:1mm 3mm 1mm 0}}
-.lista td{{border-bottom:.4pt solid #CCD0CF;padding:1.2mm 3mm 1.2mm 0;vertical-align:top;overflow-wrap:anywhere}}
+.lista th{{text-align:left;font-weight:400;color:#454444;border-bottom:.6pt solid #454444;padding:1mm 3mm 1mm 0}}
+.lista td{{border-bottom:.4pt solid #CFD0D4;padding:1.2mm 3mm 1.2mm 0;vertical-align:top;overflow-wrap:anywhere}}
 .n{{white-space:nowrap}}
 .h{{font:7.5pt/1.4 Consolas,"DejaVu Sans Mono",monospace;overflow-wrap:anywhere}}
 .tec{{font-size:8.3pt}} .tec ol{{margin:0;padding-left:4mm}} .tec li{{margin-bottom:1mm}}
-.nota{{break-inside:avoid;margin-top:3mm;font-size:8pt;color:#4A5C6A}}
+.nota{{break-inside:avoid;margin-top:3mm;font-size:8pt;color:#454444}}
 </style></head><body>
 <h1>{titulo}</h1><table class=d>{filas}</table>
-<h2>Mensaje</h2><div class=cuerpo><template shadowrootmode="open"><style>img{{max-width:100%;height:auto}}table{{max-width:100%}}pre,.texto{{white-space:pre-wrap;font:inherit;margin:0}}.sin-imagen{{display:none}}.cita,blockquote{{color:#4A5C6A}}</style>{cuerpo}</template></div>
+<h2>Mensaje</h2><div class=cuerpo><template shadowrootmode="open"><style>img{{max-width:100%;height:auto}}table{{max-width:100%}}pre,.texto{{white-space:pre-wrap;font:inherit;margin:0}}.sin-imagen{{display:none}}.cita,blockquote{{color:#454444}}</style>{cuerpo}</template></div>
 {adjuntos}
 <h2>Datos técnicos de respaldo</h2><table class="d tec">{tec}</table>
 <p class=nota>Fechas en hora de El Salvador (UTC−6). {nota} Este PDF es una representación: la huella SHA-256 permite comprobar que el archivo original (.eml) no ha cambiado desde que se generó el documento.</p>
