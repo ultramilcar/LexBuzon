@@ -43,7 +43,7 @@ jobs:
           DRIVE_ID: ${{ secrets.DRIVE_ID }}
           DRIVE_SECRETO: ${{ secrets.DRIVE_SECRETO }}
         run: |
-          if [ -n "$DRIVE_ID" ] && [ -n "$DRIVE_SECRETO" ]; then echo "con_drive=si" >> "$GITHUB_OUTPUT"; fi
+          python3 pruebas/permiso.py
           android/nativo.sh arm64-v8a armeabi-v7a x86_64
       - name: Conexión segura con Spaceship, con la misma seguridad que lleva el teléfono (sin iniciar sesión)
         continue-on-error: true
@@ -139,7 +139,7 @@ jobs:
         run: |
           v=$(tr -d '[:space:]' < android/version.txt)
           if gh release view "android-v$v" >/dev/null 2>&1; then echo "La versión $v ya está publicada."; exit 0; fi
-          if [ "$CON_DRIVE" != si ]; then echo "::warning::Faltan los secretos DRIVE_ID y DRIVE_SECRETO: la versión $v queda lista, sin publicar."; exit 0; fi
+          if [ "$CON_DRIVE" != si ]; then echo "::warning::Falta el permiso de Drive: la versión $v queda lista, sin publicar."; exit 0; fi
           [ -n "$FIRMA" ] || { echo "Falta el secreto FIRMA."; exit 1; }
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;35.0.0" >/dev/null || true
           bt=$ANDROID_HOME/build-tools/35.0.0
