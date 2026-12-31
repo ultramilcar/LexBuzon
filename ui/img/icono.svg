@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs>
+<linearGradient id="f" x2="0" y2="1"><stop stop-color="#253745"/><stop offset="1" stop-color="#11212D"/></linearGradient>
+<linearGradient id="b" x2="0" y2="1"><stop stop-color="#1B2C39"/><stop offset="1" stop-color="#06141B"/></linearGradient>
+<linearGradient id="c" x2=".4" y2="1"><stop stop-color="#E2E5E4"/><stop offset="1" stop-color="#AEB8BA"/></linearGradient>
+<linearGradient id="o" x2="0" y2="1"><stop stop-color="#6B7D8A"/><stop offset="1" stop-color="#253745"/></linearGradient>
+<clipPath id="r"><rect x="20" y="20" width="472" height="472" rx="118"/></clipPath>
+<filter id="s" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dy="-6" stdDeviation="9" flood-color="#02090D" flood-opacity=".65"/></filter></defs>
+<g clip-path="url(#r)"><rect width="512" height="512" fill="url(#f)"/>
+<rect x="104" y="92" width="304" height="300" rx="34" fill="url(#c)"/><path d="M168 158H344" stroke="#4A5C6A" stroke-width="15" stroke-linecap="round"/><path d="M168 200H292" stroke="#9BA8AB" stroke-width="15" stroke-linecap="round"/>
+<path d="M0 196Q22 196 44 209L228 316Q256 331 284 316L468 209Q490 196 512 196V512H0Z" fill="url(#b)" filter="url(#s)"/>
+<path d="M0 196Q22 196 44 209L228 316Q256 331 284 316L468 209Q490 196 512 196" fill="none" stroke="#4A5C6A" stroke-width="4"/></g>
+<rect x="23" y="23" width="466" height="466" rx="115" fill="none" stroke="url(#o)" stroke-width="6"/></svg>

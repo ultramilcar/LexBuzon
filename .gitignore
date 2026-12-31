@@ -1,0 +1,4 @@
+target/
+*.log
+/capturas/
+src-tauri/gen/

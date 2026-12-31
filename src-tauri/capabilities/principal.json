@@ -1,0 +1,1 @@
+{ "identifier": "principal", "description": "Solo la ventana del programa habla con el motor", "windows": ["principal"], "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"] }
