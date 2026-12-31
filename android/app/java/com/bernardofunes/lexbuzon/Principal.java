@@ -99,7 +99,7 @@ public class Principal extends Activity {
 
     private void pintarMargenes() {
         float d = getResources().getDisplayMetrics().density;
-        js("document.documentElement.style.setProperty('--arriba','" + Math.round(margenes[0] / d) + "px');document.documentElement.style.setProperty('--abajo','" + Math.round(margenes[1] / d) + "px')");
+        js("(e=>{if(e){e.style.setProperty('--arriba','" + Math.round(margenes[0] / d) + "px');e.style.setProperty('--abajo','" + Math.round(margenes[1] / d) + "px')}})(document.documentElement)");
     }
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})

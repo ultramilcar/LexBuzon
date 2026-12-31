@@ -73,8 +73,10 @@ def sin_teclado():
 def libre():
     """Vuelve a Recibidos descartando lo que esté a medias."""
     for _ in range(10):
-        if js("(()=>{const d=document.querySelector('dialog[open]');if(d){([...d.querySelectorAll('button')].find(b=>b.textContent.includes('Descartar'))||d.querySelector('button[value=\"\"]')||d).click();return false}return !document.querySelector('#barra').hidden&&!!document.querySelector('#barra [data-k=recibidos].activo')&&document.querySelectorAll('#pantallas>.pantalla:not([hidden]):not(.se-va)').length===1&&document.querySelector('.eleccion')?.hidden!==false&&!document.querySelector('.pantalla:not([hidden]) [data-atras]')})()"): return
-        js("window.__atras()"); time.sleep(0.9)
+        r = js("(()=>{const d=document.querySelector('dialog[open]');if(d){([...d.querySelectorAll('button')].find(b=>b.textContent.includes('Descartar'))||d.querySelector('button[value=\"\"]')||d).click();return false}return !document.querySelector('#barra').hidden&&!!document.querySelector('#barra [data-k=recibidos].activo')&&document.querySelectorAll('#pantallas>.pantalla:not([hidden]):not(.se-va)').length===1&&document.querySelector('.eleccion')?.hidden!==false&&!document.querySelector('.pantalla:not([hidden]) [data-atras]')})()")
+        if r is True: return
+        if r != "clic": js("window.__atras()")
+        time.sleep(1)
 inicio = lambda: (sh("input keyevent 3"), time.sleep(1.5))
 def abrir(): sh(f"am start -W -n {P}/.Principal"); time.sleep(1); return unir()
 def boton_android(*textos, seg=12):
@@ -205,10 +207,25 @@ def aspecto():
 
 adb("wait-for-device"); sh("while [ \"$(getprop sys.boot_completed)\" != 1 ]; do sleep 1; done", 200)
 for p in (9993, 9465, 8099): print(adb("reverse", f"tcp:{p}", f"tcp:{p}"))
-time.sleep(30); sin_tropiezos(); adb("logcat", "-G", "16M"); adb("logcat", "-c")
+time.sleep(20)
+# Un Android recién creado actualiza los servicios de Google y al hacerlo cierra las aplicaciones abiertas: se espera a que termine.
+g, igual = "", 0
+for _ in range(20):
+    x = sh("pidof com.google.android.gms.persistent"); igual = igual + 1 if x and x == g else 0; g = x
+    if igual >= 5: break
+    time.sleep(9)
+sin_tropiezos(); adb("logcat", "-G", "16M"); adb("logcat", "-c")
 for f in pasos:
     print(f"\n── {f.__name__}", flush=True)
-    try: f()
+    muertes = lambda: sh(f"dumpsys activity exit-info {P}").count("DEPENDENCY DIED")
+    antes = muertes()
+    try:
+        try: f()
+        except Exception:
+            if muertes() == antes: raise
+            print("  (los servicios de Google se actualizaron y Android cerró la aplicación; se repite)"); time.sleep(15); sin_tropiezos()
+            if f.__name__ != "entrada": abrir()
+            f()
     except Exception as e:
         traceback.print_exc(); print("  proceso:", sh(f"pidof {P}"), "| foco:", foco()[:200], "\n", "\n".join(re.findall(r"reason=.*|description=.*|timestamp=.*", sh(f"dumpsys activity exit-info {P}")))[:900]); malos.append(f"{f.__name__}: {e}"); foto(f"falla-{f.__name__}", 0.1)
         try:
