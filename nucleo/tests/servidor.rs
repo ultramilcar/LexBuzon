@@ -218,3 +218,21 @@ fn recorrido_completo() {
     p.o("quitar_cuenta", json!({})).unwrap();
     assert_eq!(p.b.orden("cuentas", &json!({})).unwrap(), json!([]));
 }
+
+/// Conexión segura con Spaceship, sin iniciar sesión. Con LEXBUZON_SPACESHIP=1.
+#[test]
+fn saludo_de_spaceship() {
+    use std::io::{Read, Write};
+    if std::env::var_os("LEXBUZON_SPACESHIP").is_none() { return; }
+    for (puerto, esperado, adios) in [(993, "* OK", "a LOGOUT\r\n"), (465, "220 ", "QUIT\r\n")] {
+        let tcp = TcpStream::connect(("mail.spacemail.com", puerto)).unwrap();
+        tcp.set_read_timeout(Some(Duration::from_secs(20))).unwrap();
+        let mut t = native_tls::TlsConnector::new().unwrap().connect("mail.spacemail.com", tcp).unwrap();
+        let mut b = [0; 400];
+        let n = t.read(&mut b).unwrap();
+        let saludo = String::from_utf8_lossy(&b[..n]).into_owned();
+        println!("{puerto}: {}", saludo.trim());
+        assert!(saludo.starts_with(esperado));
+        let _ = t.write_all(adios.as_bytes());
+    }
+}

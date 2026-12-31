@@ -47,6 +47,11 @@ jobs:
         run: |
           cargo test --locked --release
           if ($LASTEXITCODE) { exit 1 }
+      - name: Conexión segura con Spaceship (sin iniciar sesión)
+        continue-on-error: true
+        run: |
+          $env:LEXBUZON_SPACESHIP = '1'
+          cargo test --locked --release -p nucleo --test servidor saludo -- --nocapture
       - name: Instalador
         run: |
           $v = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version

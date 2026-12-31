@@ -91,6 +91,13 @@ fn main() {
                 // Nada de un correo puede llevar la ventana a otra página.
                 .on_navigation(|u| u.scheme() == "tauri" || (u.scheme() == "http" && u.host_str() == Some("tauri.localhost")) || u.scheme() == "about")
                 .build()?;
+            // En pantallas pequeñas la ventana no cabría completa.
+            if let (Ok(Some(m)), false) = (v.primary_monitor(), en_silencio) {
+                let t = m.size().to_logical::<f64>(m.scale_factor());
+                if t.width < 1320. || t.height < 920. {
+                    let _ = v.maximize();
+                }
+            }
             let w = v.clone();
             v.on_window_event(move |e| match e {
                 WindowEvent::CloseRequested { api, .. } => {
