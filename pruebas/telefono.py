@@ -210,11 +210,14 @@ adb("wait-for-device"); sh("while [ \"$(getprop sys.boot_completed)\" != 1 ]; do
 for p in (9993, 9465, 8099): print(adb("reverse", f"tcp:{p}", f"tcp:{p}"))
 time.sleep(20)
 # Un Android recién creado actualiza los servicios de Google y al hacerlo cierra las aplicaciones abiertas: se espera a que termine.
+# Sin tarjeta gráfica, dibujar 1080x2400 satura la máquina de pruebas; con menos puntos se ve la misma distribución.
+sh("wm size 720x1600; wm density 280")
 g, igual = "", 0
 for _ in range(20):
     x = sh("pidof com.google.android.gms.persistent"); igual = igual + 1 if x and x == g else 0; g = x
     if igual >= 5: break
     time.sleep(9)
+hasta(lambda: float(sh("cat /proc/loadavg").split()[0]) < 4, 240, 5); print("carga al empezar:", sh("cat /proc/loadavg"))
 sin_tropiezos(); adb("logcat", "-G", "16M"); adb("logcat", "-c")
 for f in pasos:
     print(f"\n── {f.__name__}", flush=True)
