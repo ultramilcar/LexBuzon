@@ -1,8 +1,25 @@
 // Comunicación con el programa en Rust y utilidades comunes.
 const T = window.__TAURI__;
+const A = window.Puente;
+
+// En Android cada pedido lleva un número y la respuesta llega después con ese mismo número.
+let numero = 0;
+const esperan = new Map();
+let alAvisar = () => {};
+if (A) {
+  window.__listo = async (n, bien, valor) => {
+    const x = esperan.get(n);
+    esperan.delete(n);
+    // Las respuestas grandes (un correo con imágenes) se recogen aparte.
+    if (valor === undefined) valor = await (await fetch(`/respuesta/${n}`)).json();
+    bien ? x?.[0](valor) : x?.[1](valor);
+  };
+  window.__aviso = (a) => alAvisar(a);
+}
 
 async function pedir(canal, que, datos) {
   if (T) return T.core.invoke(canal, { que, datos });
+  if (A) return new Promise((r, e) => { esperan.set(++numero, [r, e]); A.pedir(numero, canal, que, JSON.stringify(datos)); });
   // Fuera de Windows solo existe el puente de pruebas (nucleo/examples/puente.rs).
   const r = await fetch(`/${canal}/${que}`, { method: "POST", body: JSON.stringify(datos) });
   const v = await r.json();
@@ -17,6 +34,7 @@ export const sistema = (que, datos = {}) => pedir("sistema", que, { cuenta: cuen
 
 export function escuchar(f) {
   if (T) return void T.event.listen("aviso", (e) => f(e.payload));
+  if (A) { alAvisar = f; return; }
   let n = 0;
   (async () => {
     for (;;) {
@@ -89,7 +107,7 @@ export function preguntar({ titulo, texto = "", html = "", botones, alAbrir }) {
   const d = $("#dialogo");
   if (d.open) d.close();
   d.innerHTML = `<form method="dialog"><h2>${esc(titulo)}</h2>${texto ? `<p>${esc(texto)}</p>` : ""}${html}
-    <div class="botones"><button value="" class="boton">Cancelar</button>${botones.map((b) => `<button value="${b.valor}" class="boton ${b.clase || "fuerte"}">${esc(b.texto)}</button>`).join("")}</div></form>`;
+    <div class="botones"><button value="" class="boton">Cancelar</button>${botones.map((b) => `<button value="${b.valor}" class="boton ${b.clase ?? "fuerte"}">${esc(b.texto)}</button>`).join("")}</div></form>`;
   return new Promise((r) => {
     d.returnValue = "";
     d.onclose = () => r(d.returnValue || null);
@@ -103,4 +121,19 @@ export async function con(boton, hacer) {
   if (boton?.classList.contains("ocupado")) return;
   boton?.classList.add("ocupado");
   try { return await hacer(); } catch (e) { mal(e); } finally { boton?.classList.remove("ocupado"); }
+}
+
+/** Llama a `mas` al acercarse al final, mientras devuelva una promesa (null: ya no hay más). */
+export function alFinal(rollo, mas) {
+  let va = false;
+  const ver = async () => {
+    if (va || rollo.scrollHeight - rollo.scrollTop - rollo.clientHeight > 900) return;
+    const p = mas();
+    if (!p) return;
+    va = true;
+    try { await p; } catch (e) { mal(e); }
+    va = false;
+    requestAnimationFrame(ver);
+  };
+  rollo.addEventListener("scroll", ver, { passive: true });
 }

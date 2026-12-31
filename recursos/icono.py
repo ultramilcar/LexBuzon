@@ -50,6 +50,12 @@ with sync_playwright() as p:
     open(f"{R}/ui/img/icono.svg", "w").write(icono())
     foto(svg(icono(nombre=True), 512), 512, 512, f"{R}/ui/img/icono-nombre.png")
     foto(svg(icono(nombre=True), 512), 512, 512, f"{A}/icono-con-nombre.png")
+    # Android: el dibujo llega a los bordes y el teléfono le da la forma. Lo importante queda en el centro.
+    res = f"{R}/android/app/res/drawable-nodpi"
+    ancho = icono().split("<rect x=\"23\"")[0].replace(' clip-path="url(#r)"', "", 1).replace('viewBox="0 0 512 512"', 'viewBox="-90 -76 692 692"', 1) + "</svg>"
+    ancho = ancho.replace('<rect width="512" height="512"', '<rect x="-90" y="-76" width="692" height="692"').replace("M0 196Q22 196", "M-200 196H0Q22 196").replace('196 512 196V512H0Z"', '196 512 196H712V712H-200Z"').replace('196 512 196" fill="none"', '196 512 196H712" fill="none"')
+    foto(svg(ancho, 432), 432, 432, f"{res}/icono_frente.png")
+    foto(svg(icono(), 480), 480, 480, f"{res}/inicio_img.png")
     caja = "display:flex;align-items:center;justify-content:center;flex-direction:column;width:100%;height:100%"
     foto(f'<div style="{caja};background:linear-gradient(#11212D,#06141B)">{svg(icono(nombre=True), 420)}<img src="data:image/png;base64,{mono}" style="width:130px;margin-top:260px;opacity:.75"></div>', 656, 1256, "/tmp/l.png")
     bmp("/tmp/l.png", f"{R}/src-tauri/instalador/lateral.bmp", 164, 314)

@@ -134,9 +134,9 @@ pub fn nombre_de_archivo(n: &str) -> String {
 
 /// Archivos que al abrirse ejecutan algo en la computadora: solo se pueden guardar.
 pub fn peligroso(nombre: &str) -> bool {
-    const EXT: [&str; 51] = [
+    const EXT: [&str; 56] = [
         "exe", "com", "bat", "cmd", "scr", "pif", "msi", "msp", "mst", "msix", "msixbundle", "appx", "appxbundle", "appinstaller", "ps1", "psm1", "vbs", "vbe", "js", "jse", "wsf", "wsh", "wsc", "hta", "cpl", "jar", "jnlp",
-        "reg", "lnk", "url", "inf", "scf", "sct", "dll", "sys", "chm", "hlp", "gadget", "application", "msc", "iso", "img", "vhd", "vhdx", "library-ms", "search-ms", "settingcontent-ms", "one", "html", "htm", "svg",
+        "reg", "lnk", "url", "inf", "scf", "sct", "dll", "sys", "chm", "hlp", "gadget", "application", "msc", "iso", "img", "vhd", "vhdx", "library-ms", "search-ms", "settingcontent-ms", "one", "html", "htm", "svg", "apk", "apks", "xapk", "apkm", "sh",
     ];
     nombre.trim_end_matches([' ', '.']).rsplit_once('.').is_some_and(|(_, x)| EXT.contains(&x.to_lowercase().as_str()))
 }

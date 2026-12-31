@@ -1,7 +1,8 @@
 name: LexBuzon
 on:
   push:
-    branches: ["**", "!capturas"]
+    branches: ["**", "!capturas*"]
+    paths-ignore: ["android/**", "ui/movil/**", "pruebas/telefono.py", "pruebas/recorrido_movil.py", ".github/workflows/android.yml", "README.md"]
   workflow_dispatch:
 permissions:
   contents: write

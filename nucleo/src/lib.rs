@@ -8,7 +8,7 @@ pub mod fotos;
 pub mod mensaje;
 pub mod motor;
 
-use motor::Motor;
+use motor::{Medida, Motor};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
@@ -51,7 +51,10 @@ pub trait Claves: Send + Sync {
 pub enum Aviso {
     /// La copia local cambió: hay que volver a dibujar.
     Cambio { cuenta: String },
-    Nuevo { cuenta: String, de: String, asunto: String, cuantos: usize },
+    /// Correos recién llegados, del más reciente al más antiguo: {id, de, asunto}.
+    Nuevo { cuenta: String, correos: Vec<Value> },
+    /// Llegó algo con el teléfono en reposo: hay que mantenerlo despierto mientras se baja.
+    Despierta,
 }
 
 pub struct Compartido {
@@ -67,6 +70,7 @@ pub struct Buzones {
     motores: Mutex<Vec<Arc<Motor>>>,
     ajustes: Mutex<Value>,
     ficha: AtomicU64,
+    ritmo: Mutex<(bool, Medida)>,
 }
 
 fn dato<T: DeserializeOwned>(v: &Value, k: &str) -> Result<T, String> {
@@ -83,15 +87,20 @@ fn leer(ruta: &Path) -> Option<Value> {
 
 impl Buzones {
     pub fn abrir(dir: PathBuf, claves: Box<dyn Claves>, avisar: Box<dyn Fn(Aviso) + Send + Sync>) -> Result<Buzones, String> {
+        Self::abrir_con(dir, claves, avisar, true, Medida::COMPUTADORA)
+    }
+    /// `atento`: mantener la conexión abierta. En el teléfono, solo con la aplicación a la vista o si se pidió aviso inmediato.
+    pub fn abrir_con(dir: PathBuf, claves: Box<dyn Claves>, avisar: Box<dyn Fn(Aviso) + Send + Sync>, atento: bool, medida: Medida) -> Result<Buzones, String> {
+        conexion::preparar();
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         let comun = Arc::new(Compartido { claves, avisar, anexos: Mutex::default() });
         let cuentas: Vec<Cuenta> = leer(&dir.join("cuentas.json")).and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default();
         let mut motores = vec![];
         for c in cuentas {
-            motores.push(Motor::iniciar(c, &dir, comun.clone())?);
+            motores.push(Motor::iniciar(c, &dir, comun.clone(), atento, medida)?);
         }
         let ajustes = leer(&dir.join("ajustes.json")).unwrap_or(json!({}));
-        Ok(Buzones { dir, comun, motores: Mutex::new(motores), ajustes: Mutex::new(ajustes), ficha: AtomicU64::new(1) })
+        Ok(Buzones { dir, comun, motores: Mutex::new(motores), ajustes: Mutex::new(ajustes), ficha: AtomicU64::new(1), ritmo: Mutex::new((atento, medida)) })
     }
 
     fn motores(&self) -> std::sync::MutexGuard<'_, Vec<Arc<Motor>>> {
@@ -99,6 +108,22 @@ impl Buzones {
     }
     pub fn motor(&self, correo: &str) -> Result<Arc<Motor>, String> {
         self.motores().iter().find(|m| m.correo == correo).cloned().ok_or("Esa cuenta no está conectada.".into())
+    }
+    pub fn atender(&self, si: bool) {
+        self.ritmo.lock().unwrap().0 = si;
+        self.motores().iter().for_each(|m| m.atender(si));
+    }
+    pub fn medir(&self, medida: Medida) {
+        self.ritmo.lock().unwrap().1 = medida;
+        self.motores().iter().for_each(|m| m.medir(medida));
+    }
+    pub fn renovar(&self) {
+        self.motores().iter().for_each(|m| m.renovar());
+    }
+    /// Revisa todas las cuentas y espera. `true` si todas respondieron.
+    pub fn revisar_ya(&self, tiempo: std::time::Duration) -> bool {
+        let l = self.motores().clone();
+        l.into_iter().map(|m| std::thread::spawn(move || m.revisar_ya(tiempo))).collect::<Vec<_>>().into_iter().all(|h| h.join().unwrap_or(false))
     }
     pub fn ajuste(&self, k: &str, defecto: bool) -> bool {
         self.ajustes.lock().unwrap()[k].as_bool().unwrap_or(defecto)
@@ -147,7 +172,8 @@ impl Buzones {
             self.motores().retain(|x| x.correo != c.correo);
         }
         let correo = c.correo.clone();
-        let m = Motor::iniciar(c, &self.dir, self.comun.clone())?;
+        let (atento, medida) = *self.ritmo.lock().unwrap();
+        let m = Motor::iniciar(c, &self.dir, self.comun.clone(), atento, medida)?;
         self.motores().push(m);
         self.guardar_cuentas()?;
         Ok(json!(correo))

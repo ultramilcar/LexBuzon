@@ -20,8 +20,9 @@ fn main() {
     let a = avisos.clone();
     let b = Arc::new(Buzones::abrir(dir.clone(), Box::new(EnArchivo(dir.join("claves.json"))), Box::new(move |x| {
         let v = match x {
+            Aviso::Despierta => return,
             Aviso::Cambio { cuenta } => json!({"tipo": "cambio", "cuenta": cuenta}),
-            Aviso::Nuevo { cuenta, de, asunto, cuantos } => json!({"tipo": "nuevo", "cuenta": cuenta, "de": de, "asunto": asunto, "cuantos": cuantos}),
+            Aviso::Nuevo { cuenta, correos } => json!({"tipo": "nuevo", "cuenta": cuenta, "correos": correos}),
         };
         a.0.lock().unwrap().push(v);
         a.1.notify_all();
@@ -72,6 +73,7 @@ fn sistema(b: &Buzones, dir: &std::path::Path, que: &str, v: &Value) -> Result<V
     match que {
         "version" => Ok(json!("de prueba")),
         "buscar_version" => Ok(Value::Null),
+        "modo_avisos" => Ok(json!("rato")),
         "elegir_adjuntos" => {
             let f = dir.join("Escrito de prueba.pdf");
             std::fs::write(&f, vec![b'x'; 48_000]).unwrap();

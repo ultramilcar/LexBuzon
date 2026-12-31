@@ -5,11 +5,19 @@ description = "Motor de correo de LexBuzon"
 edition = "2021"
 publish = false
 
+[features]
+# "sistema" usa la seguridad de Windows; "propia" lleva la suya, para Android.
+default = ["sistema"]
+sistema = ["dep:native-tls", "lettre/native-tls", "ureq/native-tls"]
+propia = ["dep:rustls", "dep:webpki-roots", "lettre/rustls-tls", "ureq/rustls-no-provider", "ureq/rustls-webpki-roots"]
+
 [dependencies]
-imap = { version = "=3.0.0-alpha.15", default-features = false, features = ["native-tls"] }
+imap = { version = "=3.0.0-alpha.15", default-features = false }
 imap-proto = "0.16"
-native-tls = "0.2"
-lettre = { version = "0.11", default-features = false, features = ["smtp-transport", "native-tls"] }
+native-tls = { version = "0.2", optional = true }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"], optional = true }
+webpki-roots = { version = "1", optional = true }
+lettre = { version = "0.11", default-features = false, features = ["smtp-transport"] }
 mail-parser = "0.11"
 mail-builder = "0.4"
 rusqlite = { version = "0.37", features = ["bundled"] }
@@ -18,7 +26,7 @@ serde_json = "1"
 sha2 = "0.10"
 base64 = "0.22"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
-ureq = { version = "3", default-features = false, features = ["native-tls"] }
+ureq = { version = "3", default-features = false }
 
 [dev-dependencies]
 tiny_http = "0.12"

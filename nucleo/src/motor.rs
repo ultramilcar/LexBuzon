@@ -12,6 +12,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::{json, Value};
 use std::{
     collections::{HashMap, HashSet},
+    net::{Shutdown, TcpStream},
     path::Path,
     sync::{
         atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering::{Relaxed, SeqCst}},
@@ -20,8 +21,21 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// Los correos más pesados se bajan completos solo al abrirlos.
-const TOPE_COPIA: u32 = 6 << 20;
+/// Cuánto se baja por adelantado, para leer sin conexión. Del resto se baja solo el comienzo, y lo demás al abrirlo.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Medida {
+    /// Peso máximo de un correo que se baja completo.
+    pub tope: u32,
+    /// Cuántos por carpeta, comenzando por los más recientes.
+    pub recientes: u32,
+}
+impl Medida {
+    pub const COMPUTADORA: Medida = Medida { tope: 6 << 20, recientes: u32::MAX };
+    pub const TELEFONO: Medida = Medida { tope: 2 << 20, recientes: 400 };
+    /// Con los datos del plan telefónico.
+    pub const AHORRO: Medida = Medida { tope: 120 << 10, recientes: 100 };
+}
+const COMIENZO: u32 = 48 << 10;
 const PAUSA: Duration = Duration::from_secs(60);
 
 #[derive(Clone, PartialEq, Default)]
@@ -51,6 +65,13 @@ pub struct Motor {
     /// Cuenta el inicio y el fin de cada cambio de marcas: impar, hay uno en curso.
     marcas: AtomicU64,
     marcando: Mutex<()>,
+    /// Con la aplicación a la vista (o vigilando) se mantiene la conexión; si no, solo se revisa cuando se pide.
+    atento: AtomicBool,
+    /// Conexiones abiertas, para cortarlas cuando cambia la red o el teléfono despierta.
+    enchufes: Mutex<Vec<(&'static str, TcpStream)>>,
+    renovar: AtomicBool,
+    vueltas: AtomicU64,
+    medida: Mutex<Medida>,
     comun: Arc<Compartido>,
 }
 
@@ -65,7 +86,7 @@ fn marcas(f: &[Flag]) -> (bool, bool, bool, bool) {
 }
 
 impl Motor {
-    pub fn iniciar(cuenta: Cuenta, dir: &Path, comun: Arc<Compartido>) -> Res<Arc<Motor>> {
+    pub fn iniciar(cuenta: Cuenta, dir: &Path, comun: Arc<Compartido>, atento: bool, medida: Medida) -> Res<Arc<Motor>> {
         let base = base::abrir(&dir.join(format!("{}.sqlite", mensaje::nombre_de_archivo(&cuenta.correo))))?;
         let (tx, rx) = mpsc::channel();
         let m = Arc::new(Motor {
@@ -80,6 +101,11 @@ impl Motor {
             idos: Mutex::default(),
             marcas: AtomicU64::new(0),
             marcando: Mutex::default(),
+            atento: AtomicBool::new(atento),
+            enchufes: Mutex::default(),
+            renovar: AtomicBool::new(false),
+            vueltas: AtomicU64::new(0),
+            medida: Mutex::new(medida),
             comun,
         });
         let a = m.clone();
@@ -117,10 +143,61 @@ impl Motor {
         }
     }
 
-    fn conectar(&self) -> Result<Sesion, Fallo> {
+    fn conectar(&self, para: &'static str) -> Result<Sesion, Fallo> {
         let clave = self.comun.claves.leer(&self.correo).ok_or(Fallo::Clave)?;
         let c = seguro(&self.cuenta).clone();
-        conexion::recibir(&c, &clave)
+        conexion::recibir_con(&c, &clave, &|t| {
+            let mut g = seguro(&self.enchufes);
+            // Cada tarea usa una sola conexión: la anterior ya se cerró.
+            g.retain(|x| x.0 != para);
+            g.push((para, t));
+        })
+    }
+
+    /// Corta las conexiones y empieza de nuevo: tras cambiar de red o despertar, las viejas parecen vivas y no responden.
+    pub fn renovar(&self) {
+        for (_, t) in seguro(&self.enchufes).drain(..) {
+            let _ = t.shutdown(Shutdown::Both);
+        }
+        self.renovar.store(true, SeqCst);
+        self.avisar_revision(Senal::Revisar);
+    }
+    pub fn atender(&self, si: bool) {
+        if self.atento.swap(si, SeqCst) == si {
+            return;
+        }
+        if si {
+            return self.renovar();
+        }
+        // Solo se suelta la conexión que espera avisos; lo que se esté enviando o moviendo termina.
+        for (_, t) in seguro(&self.enchufes).iter().filter(|x| x.0 == "espera") {
+            let _ = t.shutdown(Shutdown::Both);
+        }
+    }
+    pub fn medir(&self, m: Medida) {
+        let mut g = seguro(&self.medida);
+        if *g != m {
+            *g = m;
+            drop(g);
+            self.avisar_revision(Senal::Revisar);
+        }
+    }
+    /// Revisa ahora y espera el resultado. `false` si no se logró en ese tiempo.
+    pub fn revisar_ya(&self, tiempo: Duration) -> bool {
+        let antes = self.vueltas.load(SeqCst);
+        let inicio = Instant::now();
+        self.avisar_revision(Senal::Revisar);
+        while inicio.elapsed() < tiempo {
+            // La vuelta en curso pudo empezar antes: se espera la que sigue.
+            if self.vueltas.load(SeqCst) >= antes + 1 {
+                return true;
+            }
+            if seguro(&self.estado).conexion == "clave" {
+                return false;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        false
     }
 
     // ───────────── Revisión continua ─────────────
@@ -130,9 +207,12 @@ impl Motor {
         let mut vuelta = 0u32;
         let mut pedidas: HashSet<i64> = HashSet::new();
         while self.vivo() {
+            if self.renovar.swap(false, SeqCst) {
+                sesion = None;
+            }
             let r = match sesion.take() {
                 Some(s) => Ok(s),
-                None => self.conectar(),
+                None => self.conectar("revision"),
             };
             let mut espera = PAUSA;
             match r {
@@ -141,6 +221,7 @@ impl Motor {
                     match self.revisar(&mut s, completa, &pedidas, &rx) {
                         Ok(()) => {
                             vuelta += 1;
+                            self.vueltas.fetch_add(1, SeqCst);
                             pedidas.clear();
                             self.poner_estado("bien", String::new());
                             sesion = Some(s);
@@ -165,7 +246,8 @@ impl Motor {
                     espera = Duration::from_secs(15);
                 }
             }
-            match rx.recv_timeout(espera) {
+            let r = if self.atento.load(SeqCst) { rx.recv_timeout(espera) } else { rx.recv().map_err(|_| mpsc::RecvTimeoutError::Disconnected) };
+            match r {
                 Ok(Senal::Carpeta(c)) => drop(pedidas.insert(c)),
                 Err(mpsc::RecvTimeoutError::Disconnected) => return,
                 _ => {}
@@ -201,11 +283,31 @@ impl Motor {
                 self.b().execute("UPDATE carpetas SET huella=? WHERE id=?", params![huella, c.id]).map_err(e)?;
             }
         }
+        if completa {
+            self.leer_espacio(s)?;
+        }
         // Con los encabezados listos, se bajan los cuerpos para leer sin conexión y buscar dentro.
         for c in &lista {
             if self.bajar_cuerpos(s, c, rx)? {
                 break;
             }
+        }
+        Ok(())
+    }
+
+    /// Espacio usado y total del buzón, en KB, si el servidor lo informa.
+    fn leer_espacio(&self, s: &mut Sesion) -> Result<(), Falla> {
+        if !s.capabilities()?.has_str("QUOTA") {
+            return Ok(());
+        }
+        let r = match s.get_quota_root("INBOX") {
+            Ok(r) => r,
+            Err(x) if es_red(&x) => return Err(x.into()),
+            Err(_) => return Ok(()),
+        };
+        let v = r.quotas().iter().flat_map(|q| q.resources.iter()).find(|x| x.name == imap::types::QuotaResourceName::Storage).map(|x| format!("{} {}", x.usage, x.limit));
+        if let Some(v) = v {
+            self.b().execute("INSERT OR REPLACE INTO datos VALUES('espacio',?)", [v]).map_err(e)?;
         }
         Ok(())
     }
@@ -380,7 +482,7 @@ impl Motor {
             self.cambio();
         }
         nuevos.sort_unstable_by(|a, b| b.cmp(a));
-        let mut avisos: Vec<(String, String)> = vec![];
+        let mut avisos: Vec<Value> = vec![];
         for lote in nuevos.chunks(100) {
             if !self.vivo() {
                 return Ok(());
@@ -401,7 +503,8 @@ impl Motor {
                 (fila.visto, fila.pendiente, fila.respondido) = (visto, pend, resp);
                 base::insertar(&t, c.id, &fila)?;
                 if c.papel == "recibidos" && !primera && !visto {
-                    avisos.push((if fila.de_nombre.is_empty() { fila.de_correo.clone() } else { fila.de_nombre.clone() }, fila.asunto.clone()));
+                    let de = if fila.de_nombre.is_empty() { &fila.de_correo } else { &fila.de_nombre };
+                    avisos.push(json!({"id": t.last_insert_rowid(), "de": de, "asunto": fila.asunto}));
                 }
                 self.recordar_contactos(&t, c, &fila)?;
             }
@@ -410,8 +513,8 @@ impl Motor {
             self.cambio();
         }
         seguro(&self.estado).primera_vez = false;
-        if let Some((de, asunto)) = avisos.first().cloned() {
-            (self.comun.avisar)(Aviso::Nuevo { cuenta: self.correo.clone(), de, asunto, cuantos: avisos.len() });
+        if !avisos.is_empty() {
+            (self.comun.avisar)(Aviso::Nuevo { cuenta: self.correo.clone(), correos: avisos });
         }
         Ok(())
     }
@@ -444,10 +547,19 @@ impl Motor {
     fn bajar_cuerpos(&self, s: &mut Sesion, c: &Carpeta, rx: &mpsc::Receiver<Senal>) -> Result<bool, Falla> {
         let mut elegida = false;
         loop {
-            let lote: Vec<(i64, u32, u32)> = {
+            let m = *seguro(&self.medida);
+            // (número, uid, peso, completo)
+            let lote: Vec<(i64, u32, u32, bool)> = {
                 let g = self.b();
-                let mut q = g.prepare("SELECT id,uid,tam FROM mensajes WHERE carpeta=? AND con_cuerpo=0 AND tam<=? ORDER BY fecha DESC LIMIT 25").map_err(e)?;
-                let r = q.query_map(params![c.id, TOPE_COPIA], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).map_err(e)?;
+                let corte: i64 = g
+                    .query_row("SELECT fecha FROM mensajes WHERE carpeta=? ORDER BY fecha DESC LIMIT 1 OFFSET ?", params![c.id, m.recientes], |r| r.get(0))
+                    .optional()
+                    .map_err(e)?
+                    .unwrap_or(i64::MIN);
+                let mut q = g
+                    .prepare("SELECT id,uid,tam,(tam<=?2 AND fecha>?3) FROM mensajes WHERE carpeta=?1 AND (con_cuerpo=0 OR (con_cuerpo=3 AND tam<=?2 AND fecha>?3)) ORDER BY fecha DESC LIMIT 25")
+                    .map_err(e)?;
+                let r = q.query_map(params![c.id, m.tope, corte], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).map_err(e)?;
                 r.collect::<Result<_, _>>().map_err(e)?
             };
             if lote.is_empty() || !self.vivo() {
@@ -462,15 +574,23 @@ impl Motor {
                 }
                 elegida = true;
             }
-            let mut suma = 0;
-            let corte: Vec<(i64, u32, u32)> = lote.into_iter().take_while(|x| { suma += x.2; suma <= TOPE_COPIA + x.2 }).collect();
-            let r = s.uid_fetch(conjunto(&corte.iter().map(|x| x.1).collect::<Vec<_>>()), "(UID BODY.PEEK[])")?;
-            let cuerpos: HashMap<u32, &[u8]> = r.iter().filter_map(|f| Some((f.uid?, f.body()?))).collect();
-            for (id, uid, _) in &corte {
-                match cuerpos.get(uid) {
-                    Some(b) => self.guardar_cuerpo(*id, b)?,
-                    // Ya no está en el servidor; la próxima revisión lo quita.
-                    None => drop(self.b().execute("UPDATE mensajes SET con_cuerpo=2 WHERE id=?", [id]).map_err(e)?),
+            for completo in [true, false] {
+                let mut suma = 0;
+                let corte: Vec<_> = lote.iter().filter(|x| x.3 == completo).take_while(|x| { let antes = suma; suma += if completo { x.2 } else { COMIENZO }; antes == 0 || suma <= 6 << 20 }).collect();
+                if corte.is_empty() {
+                    continue;
+                }
+                let que = if completo { "(UID BODY.PEEK[])".to_string() } else { format!("(UID BODY.PEEK[]<0.{COMIENZO}>)") };
+                let r = s.uid_fetch(conjunto(&corte.iter().map(|x| x.1).collect::<Vec<_>>()), que)?;
+                let cuerpos: HashMap<u32, &[u8]> = r.iter().filter_map(|f| Some((f.uid?, f.body()?))).collect();
+                for (id, uid, tam, _) in corte {
+                    match cuerpos.get(uid) {
+                        // Un correo que cabe en el comienzo ya llegó completo.
+                        Some(b) if completo || *tam < COMIENZO && b.len() as u32 == *tam => self.guardar_cuerpo(*id, b)?,
+                        Some(b) => self.guardar_comienzo(*id, b)?,
+                        // Ya no está en el servidor; la próxima revisión lo quita.
+                        None => drop(self.b().execute("UPDATE mensajes SET con_cuerpo=2 WHERE id=?", [id]).map_err(e)?),
+                    }
                 }
             }
             self.cambio();
@@ -481,15 +601,28 @@ impl Motor {
         }
     }
 
-    fn guardar_cuerpo(&self, id: i64, crudo: &[u8]) -> Res<()> {
-        let (extracto, n, texto) = match mensaje::leer(crudo) {
+    /// Lo que se muestra en la tarjeta y por lo que se busca: vista previa, cantidad de adjuntos y texto.
+    fn resumir(crudo: &[u8]) -> (String, usize, String) {
+        match mensaje::leer(crudo) {
             Some(m) => {
                 let t: String = mensaje::texto_de(&m).chars().take(30_000).collect();
                 let nombres: Vec<String> = mensaje::adjuntos(&m).into_iter().filter(|a| a.cid.is_none()).map(|a| a.nombre).collect();
                 (mensaje::extracto(&m), nombres.len(), format!(" {} {t}", nombres.join(" ")))
             }
             None => Default::default(),
-        };
+        }
+    }
+
+    fn guardar_comienzo(&self, id: i64, crudo: &[u8]) -> Res<()> {
+        let (extracto, n, texto) = Self::resumir(crudo);
+        self.b()
+            .execute("UPDATE mensajes SET extracto=?, adjuntos=?, busca=busca||?, con_cuerpo=3 WHERE id=? AND con_cuerpo=0", params![extracto, n, base::normalizar(&texto), id])
+            .map_err(e)?;
+        Ok(())
+    }
+
+    fn guardar_cuerpo(&self, id: i64, crudo: &[u8]) -> Res<()> {
+        let (extracto, n, texto) = Self::resumir(crudo);
         let mut g = self.b();
         let t = g.transaction().map_err(e)?;
         let hay = t
@@ -504,7 +637,11 @@ impl Motor {
     /// Conexión aparte que el servidor usa para avisar en el momento en que entra o se borra un correo.
     fn esperar_nuevos(&self) {
         while self.vivo() {
-            if let Ok(mut s) = self.conectar() {
+            if !self.atento.load(SeqCst) {
+                std::thread::sleep(Duration::from_millis(700));
+                continue;
+            }
+            if let Ok(mut s) = self.conectar("espera") {
                 if s.examine("INBOX").is_ok() {
                     // Pudo entrar algo mientras se conectaba.
                     self.avisar_revision(Senal::Revisar);
@@ -515,10 +652,11 @@ impl Motor {
                             h.timeout(Duration::from_secs(5 * 60)).keepalive(false);
                             h.wait_while(|r| !matches!(r, UnsolicitedResponse::Exists(_) | UnsolicitedResponse::Expunge(_) | UnsolicitedResponse::Fetch { .. } | UnsolicitedResponse::Vanished { .. }))
                         };
-                        if !self.vivo() || r.is_err() {
+                        if !self.vivo() || r.is_err() || !self.atento.load(SeqCst) {
                             break;
                         }
                         if r.is_ok_and(|x| x == imap::extensions::idle::WaitOutcome::MailboxChanged) {
+                            (self.comun.avisar)(Aviso::Despierta);
                             self.avisar_revision(Senal::Revisar);
                         }
                         // Si el servidor corta la espera de inmediato, no insistir sin pausa.
@@ -528,11 +666,16 @@ impl Motor {
                     }
                 }
             }
-            for _ in 0..20 {
+            let v = self.vueltas.load(SeqCst);
+            for _ in 0..40 {
                 if !self.vivo() {
                     return;
                 }
-                std::thread::sleep(Duration::from_secs(1));
+                std::thread::sleep(Duration::from_millis(500));
+                // En cuanto la otra conexión lo logra, esta también.
+                if self.vueltas.load(SeqCst) != v {
+                    break;
+                }
             }
         }
     }
@@ -552,9 +695,12 @@ impl Motor {
             .map_err(e)?
             .collect::<Result<_, _>>()
             .map_err(e)?;
+        let espacio: Option<String> = g.query_row("SELECT valor FROM datos WHERE clave='espacio'", [], |r| r.get(0)).optional().unwrap_or(None);
+        let espacio = espacio.and_then(|t| t.split_once(' ').map(|(a, b)| json!({"usado": a.parse::<u64>().unwrap_or(0), "total": b.parse::<u64>().unwrap_or(0)})));
+        let peso: i64 = g.query_row("SELECT COALESCE(SUM(tam),0) FROM mensajes", [], |r| r.get(0)).map_err(e)?;
         let x = seguro(&self.estado).clone();
         let c = seguro(&self.cuenta).clone();
-        Ok(json!({"cuenta": c, "carpetas": l, "conexion": x.conexion, "detalle": x.detalle, "primera_vez": x.primera_vez}))
+        Ok(json!({"espacio": espacio, "peso": peso / 1024, "cuenta": c, "carpetas": l, "conexion": x.conexion, "detalle": x.detalle, "primera_vez": x.primera_vez}))
     }
 
     /// Correos de una carpeta: primero los sin abrir y los pendientes, luego los demás; en cada grupo, del más reciente al más antiguo.
@@ -665,7 +811,7 @@ impl Motor {
         let reusada = g.is_some();
         for intento in 0..2 {
             if g.is_none() {
-                *g = Some(self.conectar().map_err(|f| match f {
+                *g = Some(self.conectar("acciones").map_err(|f| match f {
                     Fallo::Red(_) => "Sin conexión con el servidor. Intente de nuevo cuando vuelva el internet.".to_string(),
                     f => f.texto(),
                 })?);

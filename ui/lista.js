@@ -1,5 +1,5 @@
 // Correos en tarjetas.
-import { $, $$, aviso, con, esc, fecha, mal, nodo, nombreDe, orden, plural, ponerFoto, preguntar } from "./nucleo.js";
+import { $, $$, alFinal, aviso, con, esc, fecha, mal, nodo, nombreDe, orden, plural, ponerFoto, preguntar } from "./nucleo.js";
 import { icono } from "./iconos.js";
 import { carpeta, carpetaId, estado, ir, nombreCarpeta, recargarResumen, volver } from "./app.js";
 import { trasladar } from "./archivos.js";
@@ -191,7 +191,7 @@ export async function verLista(p, d) {
   let reloj;
   $("#buscar", p).oninput = (e) => { clearTimeout(reloj); reloj = setTimeout(() => { d.busca = e.target.value; cuantos = PAGINA; rollo.scrollTop = 0; cargar().catch(mal); }, 180); };
   $("#buscar", p).onkeydown = (e) => { if (e.key === "Escape") { e.target.value = ""; e.target.dispatchEvent(new Event("input")); e.target.blur(); } if (e.key === "ArrowDown") { e.preventDefault(); $(".tarjeta", caja)?.focus(); } };
-  new IntersectionObserver((x) => { if (x[0].isIntersecting && mostrados.length < total) { cuantos += PAGINA; cargar().catch(mal); } }, { root: rollo, rootMargin: "600px" }).observe($(".fin", p));
+  alFinal(rollo, () => (mostrados.length < total ? ((cuantos += PAGINA), cargar()) : null));
   try { await cargar(); } catch (e) { mal(e); }
   return {
     refrescar: () => { if (!d.papel && !c() && !d.busca) return volver(); $("h1", p).textContent = nombreCarpeta(c()) || $("h1", p).textContent; return cargar(); },

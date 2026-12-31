@@ -16,6 +16,14 @@ fn uri(b: &[u8]) -> Option<String> {
     Some(format!("data:image/{tipo};base64,{}", base64::engine::general_purpose::STANDARD.encode(b)))
 }
 
+fn seguridad() -> ureq::tls::TlsConfig {
+    use ureq::tls::*;
+    #[cfg(feature = "propia")]
+    return TlsConfig::builder().provider(TlsProvider::Rustls).root_certs(RootCerts::WebPki).build();
+    #[cfg(not(feature = "propia"))]
+    TlsConfig::builder().provider(TlsProvider::NativeTls).root_certs(RootCerts::PlatformVerifier).build()
+}
+
 pub fn leer(dir: &Path, correo: &str, buscar: bool) -> Option<String> {
     if let Ok(b) = std::fs::read(ruta(dir, correo, "propia")) {
         return uri(&b);
@@ -30,7 +38,7 @@ pub fn leer(dir: &Path, correo: &str, buscar: bool) -> Option<String> {
     }
     let h = crate::exportar::huella(correo.trim().to_lowercase().as_bytes());
     let agente: ureq::Agent = ureq::Agent::config_builder()
-        .tls_config(ureq::tls::TlsConfig::builder().provider(ureq::tls::TlsProvider::NativeTls).root_certs(ureq::tls::RootCerts::PlatformVerifier).build())
+        .tls_config(seguridad())
         .timeout_global(Some(Duration::from_secs(10)))
         .build()
         .into();

@@ -3,16 +3,7 @@ import { $, $$, aviso, con, cuenta, esc, mal, nodo, orden, peso, preguntar, sist
 import { icono } from "./iconos.js";
 import { depurar, sencillo } from "./depurar.js";
 import { estado, ir, volver } from "./app.js";
-import { marco } from "./lector.js";
-
-const CORREO = /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;".]+$/;
-/** "Ana Pérez <ana@x.com>; luis@y.com" → personas */
-export function personas(t) {
-  return t.split(/[;,\n]+(?![^<"]*[>"])/).map((x) => x.trim()).filter(Boolean).map((x) => {
-    const m = x.match(/^(.*?)<\s*([^<>\s]+)\s*>$/);
-    return m ? { nombre: m[1].replace(/^["'\s]+|["'\s]+$/g, ""), correo: m[2] } : { nombre: "", correo: x };
-  });
-}
+import { armar as unir, CORREO, marco, personas } from "./correo.js";
 
 // Respaldo por si el programa se cierra a medio escribir.
 const GUARDA = "sin_enviar";
@@ -132,14 +123,7 @@ export async function verRedactar(p, d) {
   // ── Guardar y enviar ──
   const armar = () => {
     $$("[data-k] input", p).forEach((i) => i.onblur());
-    // La cita viaja con su contenido, ya sin rastreadores ni imágenes de internet bloqueadas.
-    const cita = conCita ? depurar(d.cita.html, {}).html : "";
-    const c = nodo("<div></div>");
-    c.innerHTML = cita;
-    const firma = ed.innerHTML;
-    const linea = conCita ? d.cita.linea : "";
-    const texto = ed.innerText.replace(/\u00a0/g, " ").replace(/\n{3,}/g, "\n\n").trim() + (conCita ? `\n\n${nodo(`<div>${linea.replace(/<br>/g, "\n")}</div>`).textContent}\n${(c.innerText || c.textContent).trim().split("\n").map((l) => (d.reenvia ? l : `> ${l}`)).join("\n")}` : "");
-    const html = `<div style="font-family:Poppins,'Segoe UI',Arial,sans-serif;font-size:15px;line-height:1.6;color:#06141B">${firma}</div>${conCita ? `<div style="margin-top:18px;font-family:Arial,sans-serif;font-size:13px;color:#4A5C6A">${linea}</div><blockquote style="margin:8px 0 0;padding-left:12px;border-left:2px solid #9BA8AB">${cita}</blockquote>` : ""}`;
+    const { html, texto } = unir(ed, conCita ? d.cita : null, d.reenvia);
     return { ...campos, asunto: $("#asunto", p).value.trim(), html, texto, anexos: anexos.map((a) => a.ficha), de_original: original && heredados.length ? { id: original, indices: heredados.map((a) => a.indice) } : null, responde_a: d.responde_a || null, reenvia: !!d.reenvia, borrador };
   };
   const vacio = () => !ed.innerText.trim() && !anexos.length && !campos.para.length && !$("#asunto", p).value.trim();

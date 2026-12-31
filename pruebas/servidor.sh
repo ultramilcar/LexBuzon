@@ -22,6 +22,14 @@ ssl_key = <$D/llave.pem
 mail_location = maildir:$D/correo/%u
 first_valid_uid = $U
 mail_max_userip_connections = 30
+protocol imap {
+  mail_plugins = quota imap_quota
+}
+plugin {
+  quota = count:Buzon
+  quota_vsizes = yes
+  quota_rule = *:storage=5G
+}
 passdb {
   driver = passwd-file
   args = $D/usuarios
