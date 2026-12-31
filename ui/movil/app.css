@@ -179,6 +179,8 @@ input[type="search"]::-webkit-search-cancel-button { display: none; }
 .fila { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 0; } .fila + .fila, .sugeridos + .fila { border-top: 1px solid var(--linea); }
 .fila > label { width: 58px; flex: none; color: var(--tenue); font-size: 13.5px; }
 .fila input { flex: 1 1 60px; min-width: 60px; height: 38px; background: none; border: 0; outline: 0; }
+/* Sin escribir, el campo vacío no ocupa otro renglón debajo de las personas. */
+.fichas .ficha-persona ~ input:not(:focus) { flex-basis: 0; min-width: 0; }
 .fichas { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 7px; }
 .ficha-persona { display: flex; align-items: center; gap: 6px; max-width: 100%; height: 38px; padding: 0 10px 0 14px; border-radius: 19px; background: var(--cara-alta); font-size: 13.5px; white-space: nowrap; overflow: hidden; animation: nace .2s; } .ficha-persona .i { width: 15px; color: var(--tenue); }
 .ficha-persona.mala { background: var(--rojo-fondo); color: var(--rojo); }

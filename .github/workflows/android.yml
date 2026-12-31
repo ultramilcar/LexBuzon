@@ -14,6 +14,8 @@ env:
 jobs:
   construir:
     runs-on: ubuntu-24.04
+    outputs:
+      con_drive: ${{ steps.motor.outputs.con_drive }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
@@ -36,10 +38,13 @@ jobs:
             android-${{ hashFiles('Cargo.lock') }}-
             android-
       - name: Motor de correo
+        id: motor
         env:
           DRIVE_ID: ${{ secrets.DRIVE_ID }}
           DRIVE_SECRETO: ${{ secrets.DRIVE_SECRETO }}
-        run: android/nativo.sh arm64-v8a armeabi-v7a x86_64
+        run: |
+          if [ -n "$DRIVE_ID" ] && [ -n "$DRIVE_SECRETO" ]; then echo "con_drive=si" >> "$GITHUB_OUTPUT"; fi
+          android/nativo.sh arm64-v8a armeabi-v7a x86_64
       - name: Conexión segura con Spaceship, con la misma seguridad que lleva el teléfono (sin iniciar sesión)
         continue-on-error: true
         run: LEXBUZON_SPACESHIP=1 cargo test --locked -p nucleo --no-default-features --features propia --test servidor saludo -- --nocapture
@@ -116,7 +121,7 @@ jobs:
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" capturas-android-${{ matrix.api }}
 
   publicar:
-    needs: telefono
+    needs: [construir, telefono]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -129,13 +134,12 @@ jobs:
       - name: Firmar y publicar
         env:
           FIRMA: ${{ secrets.FIRMA }}
-          DRIVE_ID: ${{ secrets.DRIVE_ID }}
-          DRIVE_SECRETO: ${{ secrets.DRIVE_SECRETO }}
+          CON_DRIVE: ${{ needs.construir.outputs.con_drive }}
           GH_TOKEN: ${{ github.token }}
         run: |
           v=$(tr -d '[:space:]' < android/version.txt)
           if gh release view "android-v$v" >/dev/null 2>&1; then echo "La versión $v ya está publicada."; exit 0; fi
-          if [ -z "$DRIVE_ID" ] || [ -z "$DRIVE_SECRETO" ]; then echo "::warning::Faltan los secretos DRIVE_ID y DRIVE_SECRETO: la versión $v queda lista, sin publicar."; exit 0; fi
+          if [ "$CON_DRIVE" != si ]; then echo "::warning::Faltan los secretos DRIVE_ID y DRIVE_SECRETO: la versión $v queda lista, sin publicar."; exit 0; fi
           [ -n "$FIRMA" ] || { echo "Falta el secreto FIRMA."; exit 1; }
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;35.0.0" >/dev/null || true
           bt=$ANDROID_HOME/build-tools/35.0.0

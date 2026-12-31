@@ -171,7 +171,7 @@ def desde_fuera():
 def drive():
     sh("echo '_ --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line"); sh("am set-debug-app --persistent com.android.chrome")
     toca("#barra .escribir"); hay("#editor"); time.sleep(1); escribe("ana@prueba.test"); toca("#asunto"); escribe("Con Drive"); toca("#editor"); escribe("Le comparto los documentos"); sin_teclado()
-    toca("#adjuntar"); foto("50-adjuntar"); toca(".origenes [value=drive]"); toca("dialog .fuerte", "Abrir"); ok("abre el navegador para dar el permiso", hasta(lambda: P not in foco().split("mFocusedApp")[0], 30)); foto("51-navegador", 6)
+    toca("#adjuntar"); foto("50-adjuntar"); toca(".origenes [value=drive]"); toca("dialog .fuerte", "Abrir"); ok("abre el navegador para dar el permiso", hasta(lambda: P not in foco().split("mFocusedApp")[0], 30)); time.sleep(5); boton_android("no thanks", seg=8); foto("51-navegador", 1.5)
     if not boton_android("volver a lexbuzon", seg=25): print("  (el navegador no mostró el botón de volver)"); sh(f"am start -n {P}/.Principal")
     ok("vuelve con Drive conectado", hasta(lambda: "Principal" in foco(), 10) and hay(".pieza", "Contrato", 40)); foto("52-drive", 1.5)
     toca(".pieza", "Contrato"); toca(".pieza", "Propuesta"); foto("53-elegidos"); toca("[data-copia]"); toca("dialog .fuerte", "PDF"); ok("adjunta copias de Drive", hay(".anexos .adjunto", "Propuesta de honorarios.pdf", 25)); foto("54-adjuntos", 1)
