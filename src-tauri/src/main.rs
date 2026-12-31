@@ -42,11 +42,14 @@ fn avisar(app: &AppHandle, a: Aviso) {
         Aviso::Cambio { cuenta } => {
             let _ = app.emit_to("principal", "aviso", json!({"tipo": "cambio", "cuenta": cuenta}));
         }
-        Aviso::Nuevo { cuenta: _, de, asunto, cuantos } => {
+        Aviso::Despierta => {}
+        Aviso::Nuevo { correos, .. } => {
             use tauri_plugin_notification::NotificationExt;
             if !app.try_state::<Motor>().is_some_and(|b| b.ajuste("avisos", true)) {
                 return;
             }
+            let dato = |k: &str| correos[0][k].as_str().unwrap_or_default().to_string();
+            let (de, asunto, cuantos) = (dato("de"), dato("asunto"), correos.len());
             let (titulo, texto) = if cuantos == 1 { (de, if asunto.is_empty() { "(sin asunto)".into() } else { asunto }) } else { (format!("{cuantos} correos nuevos"), format!("El más reciente, de {de}: {asunto}")) };
             let _ = app.notification().builder().title(titulo).body(texto).show();
         }

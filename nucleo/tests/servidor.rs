@@ -1,9 +1,8 @@
 //! Pruebas contra un servidor de correo real en esta computadora (pruebas/servidor.sh).
 //! Se ejecutan con LEXBUZON_SERVIDOR=1.
-use native_tls::TlsStream;
 use nucleo::{conexion, Aviso, Buzones, Claves, Cuenta};
 use serde_json::{json, Value};
-use std::{collections::HashMap, net::TcpStream, sync::{Arc, Mutex}, time::{Duration, Instant}};
+use std::{collections::HashMap, sync::{Arc, Mutex}, time::{Duration, Instant}};
 
 #[derive(Default)]
 struct Memoria(Mutex<HashMap<String, String>>);
@@ -15,7 +14,7 @@ impl Claves for Memoria {
 
 const ANA: &str = "ana@prueba.test";
 /// La «web de Spaceship»: otra conexión directa al mismo buzón.
-fn web(correo: &str, clave: &str) -> imap::Session<TlsStream<TcpStream>> {
+fn web(correo: &str, clave: &str) -> conexion::Sesion {
     let c = Cuenta { nombre: "".into(), correo: correo.into(), imap: "127.0.0.1".into(), puerto_imap: 9993, smtp: "127.0.0.1".into(), puerto_smtp: 9465 };
     conexion::recibir(&c, clave).map_err(|f| f.texto()).unwrap()
 }
@@ -74,6 +73,10 @@ fn recorrido_completo() {
     let nuevos = || p.avisos.lock().unwrap().iter().filter(|a| matches!(a, Aviso::Nuevo { .. })).count();
     assert_eq!(nuevos(), 0, "la primera carga no debe avisar");
     for papel in ["enviados", "borradores", "spam", "papelera"] { assert!(!p.carpeta(papel).is_null(), "{papel}"); }
+
+    let e = p.o("resumen", json!({})).unwrap();
+    assert_eq!(e["espacio"]["total"], 5 * 1024 * 1024);
+    assert!(e["espacio"]["usado"].as_u64().unwrap() > 0 && e["peso"].as_i64().unwrap() > 0);
 
     // Entra uno nuevo: aparece solo y avisa.
     std::thread::sleep(Duration::from_secs(2));
@@ -211,6 +214,35 @@ fn recorrido_completo() {
     assert!(html.contains(&nucleo::exportar::huella(&original)) && html.contains("juzgado@ejemplo.test"));
     println!("{nombre}");
 
+    // En el teléfono: en reposo no se entera solo, pero al pedirlo revisa; al volver, retoma la conexión al instante.
+    p.b.atender(false);
+    std::thread::sleep(Duration::from_millis(1500));
+    w.select("INBOX").unwrap();
+    w.append("INBOX", carta(400, "juzgado@ejemplo.test", "En reposo").as_bytes()).finish().unwrap();
+    std::thread::sleep(Duration::from_millis(1500));
+    assert!(!p.asuntos("recibidos").contains(&"En reposo".into()), "en reposo no hay conexión abierta");
+    let antes = nuevos();
+    assert!(p.b.revisar_ya(Duration::from_secs(10)));
+    assert!(p.asuntos("recibidos").contains(&"En reposo".into()));
+    assert_eq!(nuevos(), antes + 1, "avisa también en reposo");
+    let ultimo = p.avisos.lock().unwrap().iter().rev().find_map(|a| match a { Aviso::Nuevo { correos, .. } => Some(correos[0]["id"].clone()), _ => None }).unwrap();
+    assert_eq!(ultimo, p.id("recibidos", "En reposo"), "el aviso lleva al correo correcto");
+    p.b.atender(true);
+    std::thread::sleep(Duration::from_millis(1200));
+    w.append("INBOX", carta(401, "juzgado@ejemplo.test", "De vuelta").as_bytes()).finish().unwrap();
+    hasta("al volver recibe solo", 5, || p.asuntos("recibidos").contains(&"De vuelta".into()));
+    p.b.renovar();
+    let id = p.id("recibidos", "De vuelta");
+    p.o("marcar", json!({"ids": [id], "marca": "visto", "valor": true})).unwrap();
+
+    // Un correo pesado: con ahorro de datos baja solo el comienzo; al abrirlo, completo.
+    p.b.medir(nucleo::motor::Medida { tope: 1000, recientes: 400 });
+    let pesado = format!("From: <x@ejemplo.test>\r\nTo: <ana@prueba.test>\r\nSubject: Pesado\r\nMessage-ID: <pesado@x>\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=q\r\n\r\n--q\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nResumen visible\r\n--q\r\nContent-Type: application/pdf; name=\"grande.pdf\"\r\nContent-Disposition: attachment; filename=\"grande.pdf\"\r\nContent-Transfer-Encoding: base64\r\n\r\n{}\r\n--q--\r\n", "QUFB\r\n".repeat(40_000));
+    w.append("INBOX", pesado.as_bytes()).finish().unwrap();
+    hasta("muestra el comienzo", 5, || p.lista("recibidos").iter().any(|m| m["asunto"] == "Pesado" && m["extracto"] == "Resumen visible" && m["adjuntos"] == 1));
+    let v = p.o("abrir", json!({"id": p.id("recibidos", "Pesado")})).unwrap();
+    assert_eq!(v["adjuntos"][0]["tam"], 120_000);
+
     // Contactos: a quien se escribió supera a un remitente con el mismo trato.
     assert_eq!(p.o("contactos", json!({"busca": "lui"})).unwrap()[0]["correo"], "luis@prueba.test");
 
@@ -225,9 +257,8 @@ fn saludo_de_spaceship() {
     use std::io::{Read, Write};
     if std::env::var_os("LEXBUZON_SPACESHIP").is_none() { return; }
     for (puerto, esperado, adios) in [(993, "* OK", "a LOGOUT\r\n"), (465, "220 ", "QUIT\r\n")] {
-        let tcp = TcpStream::connect(("mail.spacemail.com", puerto)).unwrap();
-        tcp.set_read_timeout(Some(Duration::from_secs(20))).unwrap();
-        let mut t = native_tls::TlsConnector::new().unwrap().connect("mail.spacemail.com", tcp).unwrap();
+        conexion::preparar();
+        let mut t = conexion::abrir("mail.spacemail.com", puerto, &|_| {}).map_err(|f| f.texto()).unwrap();
         let mut b = [0; 400];
         let n = t.read(&mut b).unwrap();
         let saludo = String::from_utf8_lossy(&b[..n]).into_owned();

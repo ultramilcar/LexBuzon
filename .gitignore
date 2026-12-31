@@ -2,3 +2,5 @@ target/
 *.log
 /capturas/
 src-tauri/gen/
+/android/obra/
+/android/salida/

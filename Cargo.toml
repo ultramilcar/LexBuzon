@@ -1,5 +1,7 @@
 [workspace]
-members = ["nucleo", "src-tauri"]
+members = ["nucleo", "src-tauri", "android/nativo"]
+# El de Android solo se compila cuando se pide, para no mezclar su seguridad con la de Windows.
+default-members = ["nucleo", "src-tauri"]
 resolver = "2"
 
 [profile.release]
