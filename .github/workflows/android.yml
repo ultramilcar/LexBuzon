@@ -37,6 +37,9 @@ jobs:
             android-
       - name: Motor de correo
         run: android/nativo.sh arm64-v8a armeabi-v7a x86_64
+      - name: Conexión segura con Spaceship, con la misma seguridad que lleva el teléfono (sin iniciar sesión)
+        continue-on-error: true
+        run: LEXBUZON_SPACESHIP=1 cargo test --locked -p nucleo --no-default-features --features propia --test servidor saludo -- --nocapture
       - name: Aplicación
         run: |
           mkdir -p android/salida
