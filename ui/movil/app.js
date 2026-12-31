@@ -5,6 +5,7 @@ import { verLista, verBusqueda } from "./lista.js";
 import { verCorreo } from "./correo.js";
 import { verRedactar, hayPendiente, recuperar } from "./redactar.js";
 import { verArchivos, verBloque, verDestino } from "./archivos.js";
+import { verDrive } from "./drive.js";
 import { verAjustes, verEntrada, verMas, verAvisos, revisarVersion } from "./mas.js";
 
 export const estado = { cuentas: [], resumen: null, ajustes: {}, nueva: null };
@@ -17,7 +18,7 @@ export const deBloque = (b) => (estado.resumen?.carpetas || []).filter((c) => c.
 export const vibrar = () => sistema("vibrar").catch(() => {});
 
 // ── Pantallas: cada sección guarda su propia pila, así "atrás" vuelve justo a donde se estaba ──
-const VISTAS = { lista: verLista, busqueda: verBusqueda, correo: verCorreo, redactar: verRedactar, archivos: verArchivos, bloque: verBloque, destino: verDestino, mas: verMas, ajustes: verAjustes };
+const VISTAS = { lista: verLista, busqueda: verBusqueda, correo: verCorreo, redactar: verRedactar, archivos: verArchivos, bloque: verBloque, destino: verDestino, drive: verDrive, mas: verMas, ajustes: verAjustes };
 const RAICES = { recibidos: ["lista", { papel: "recibidos" }], enviados: ["lista", { papel: "enviados" }], archivos: ["archivos", {}], mas: ["mas", {}] };
 let pilas = {}, seccion = "recibidos", ocupado = false;
 const pila = () => (pilas[seccion] ||= []);

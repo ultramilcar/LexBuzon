@@ -2,6 +2,7 @@
 import { $, $$, aviso, con, cuenta, esc, mal, nodo, orden, preguntar, sistema } from "./nucleo.js";
 import { icono } from "./iconos.js";
 import { sencillo } from "./depurar.js";
+import { panelDrive } from "./drive.js";
 import { arrancar, dibujarLateral, estado, tema, usarCuenta } from "./app.js";
 
 const formulario = () => `
@@ -86,6 +87,7 @@ export async function verAjustes(p) {
     prepararFormulario(f, async (correo) => { d.close(); await arrancar(correo); aviso("Cuenta agregada."); });
     f.nombre.value = c.nombre; f.correo.focus();
   } });
+  panelDrive().then((x) => x && $("#revisar-version", p).closest(".panel").before(x));
   pintarVersion();
   $("#revisar-version", p).onclick = (e) => con(e.currentTarget, async () => {
     if (estado.nueva) {

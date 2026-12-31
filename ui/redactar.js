@@ -3,6 +3,7 @@ import { $, $$, aviso, con, cuenta, esc, mal, nodo, orden, peso, preguntar, sist
 import { icono } from "./iconos.js";
 import { depurar, sencillo } from "./depurar.js";
 import { estado, ir, volver } from "./app.js";
+import { driveListo, estadoDrive, explorar, ponerEnlaces } from "./drive.js";
 import { armar as unir, CORREO, marco, personas } from "./correo.js";
 
 // Respaldo por si el programa se cierra a medio escribir.
@@ -44,7 +45,7 @@ export async function verRedactar(p, d) {
     </div>
     <footer class="herramientas">
       <div class="formato">${[["bold", "negrita", "Negrita"], ["italic", "cursiva", "Cursiva"], ["underline", "subrayado", "Subrayado"], ["insertUnorderedList", "lista", "Lista"], ["insertOrderedList", "numeros", "Lista numerada"]].map(([c, i, t]) => `<button data-c="${c}" title="${t}">${icono(i)}</button>`).join("")}</div>
-      <button id="adjuntar">${icono("adjunto")}Adjuntar</button><button id="enviar" class="resalta" title="Enviar (Ctrl+Enter)">${icono("enviados")}Enviar</button>
+      <button id="adjuntar">${icono("adjunto")}Adjuntar</button><button id="desde-drive" title="Adjuntar o enlazar archivos de Google Drive" hidden>${icono("drive")}Drive</button><button id="enviar" class="resalta" title="Enviar (Ctrl+Enter)">${icono("enviados")}Enviar</button>
     </footer></section>`));
   const ed = $("#editor", p);
   ed.innerHTML = cuerpo;
@@ -118,6 +119,18 @@ export async function verRedactar(p, d) {
   const sumar = (l) => { if (!l?.length) return; anexos.push(...l); pintarAnexos(); toca(); };
   $("#adjuntar", p).onclick = (e) => con(e.currentTarget, async () => sumar(await sistema("elegir_adjuntos")));
   pintarAnexos();
+  // Drive ocupa el lugar de la redacción mientras se elige; lo escrito queda debajo, intacto.
+  let encima = null;
+  estadoDrive().then((e) => { $("#desde-drive", p).hidden = !e.disponible; });
+  $("#desde-drive", p).onclick = (e) => con(e.currentTarget, async () => {
+    const x = await driveListo();
+    if (!x || encima) return;
+    const h = nodo(`<section class="hoja cubre"></section>`);
+    $(".redaccion", p).append(h);
+    const cerrar = () => { h.remove(); encima = null; ed.focus(); };
+    encima = { ...explorar(h, { quien: x.correo, cerrar, listo: (r) => { sumar(r.anexos); if (r.enlaces) { ponerEnlaces(ed, r.enlaces); toca(); } } }), cerrar };
+    $(".buscar-drive", h).focus();
+  });
   $("#sin-cita", p)?.addEventListener("click", () => { conCita = false; $(".cita-previa", p).remove(); toca(); });
 
   // ── Guardar y enviar ──
@@ -146,7 +159,7 @@ export async function verRedactar(p, d) {
     if (![...c.para, ...c.cc, ...c.cco].length) { aviso("Escriba al menos un destinatario.", "mal"); return $("#c-para", p).focus(); }
     const mala = [...c.para, ...c.cc, ...c.cco].find((y) => !CORREO.test(y.correo));
     if (mala) return aviso(`La dirección “${mala.correo}” no es válida.`, "mal");
-    const falta = !c.asunto ? ["¿Enviar sin asunto?", "El correo no tiene asunto."] : !anexos.length && !heredados.length && /\badjunt/i.test(ed.innerText) ? ["¿Enviar sin adjuntos?", "El texto menciona un adjunto, pero no hay ninguno."] : null;
+    const falta = !c.asunto ? ["¿Enviar sin asunto?", "El correo no tiene asunto."] : !anexos.length && !heredados.length && !ed.querySelector('a[href*=".google.com/"]') && /\badjunt/i.test(ed.innerText) ? ["¿Enviar sin adjuntos?", "El texto menciona un adjunto, pero no hay ninguno."] : null;
     if (falta && !(await preguntar({ titulo: falta[0], texto: falta[1], botones: [{ valor: "si", texto: "Enviar" }] }))) return;
     con(x, async () => {
       p.firstElementChild.classList.add("enviando");
@@ -158,8 +171,9 @@ export async function verRedactar(p, d) {
   if (campos.para.length) { ed.focus(); getSelection().setPosition(ed, 0); } else $("#c-para", p).focus();
   tocado = !!d.html;
   return {
-    soltados: sumar,
+    soltados: (l) => { encima?.cerrar(); sumar(l); },
     tecla: (e, escribe) => {
+      if (encima) { if (e.key === "Escape") encima.atras() || encima.cerrar(); return true; }
       if (e.ctrlKey && e.key === "Enter") { e.preventDefault(); enviar($("#enviar", p)); return true; }
       if (e.key === "Escape") { volver(); return true; }
       return escribe;

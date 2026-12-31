@@ -87,7 +87,15 @@ fn sistema(b: &Buzones, dir: &std::path::Path, que: &str, v: &Value) -> Result<V
             Ok(json!(nombre))
         }
         "guardar_adjunto" | "abrir_adjunto" => { let a = b.adjunto(v)?; std::fs::write(dir.join("adjunto"), a.datos).unwrap(); Ok(json!(a.nombre)) }
-        "abrir_enlace" => { std::fs::write(dir.join("enlace"), v["enlace"].as_str().unwrap()).unwrap(); Ok(Value::Null) }
+        "abrir_enlace" => {
+            let e = v["enlace"].as_str().unwrap().to_string();
+            std::fs::write(dir.join("enlace"), &e).unwrap();
+            // El permiso de Drive lo da un navegador; aquí se sigue el camino del Google simulado.
+            if e.starts_with("http://127.0.0.1:") {
+                std::thread::spawn(move || { std::thread::sleep(Duration::from_millis(900)); let _ = ureq::get(&e).call(); });
+            }
+            Ok(Value::Null)
+        }
         _ => Ok(Value::Null),
     }
 }

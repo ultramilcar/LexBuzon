@@ -3,6 +3,7 @@ import { $, $$, aviso, con, cuenta, esc, mal, nodo, orden, peso, preguntar, sist
 import { icono } from "../iconos.js";
 import { sencillo, depurar } from "../depurar.js";
 import { armar as unir, CORREO, marco, personas } from "../correo.js";
+import { driveListo, estadoDrive, ponerEnlaces } from "../drive.js";
 import { estado, ir, volver } from "./app.js";
 
 const GUARDA = "sin_enviar";
@@ -100,7 +101,14 @@ export async function verRedactar(p, d) {
     }));
     if (t > 36 * 1048576) $(".anexos", p).prepend(nodo(`<p class="nota mal">Los adjuntos pesan ${peso(t)}; el tope es de unos 36 MB por correo.</p>`));
   };
-  $("#adjuntar", p).onclick = (e) => con(e.currentTarget, async () => { const l = await sistema("elegir_adjuntos"); if (l?.length) { anexos.push(...l); pintarAnexos(); toca(); $(".anexos", p).scrollIntoView({ block: "center", behavior: "smooth" }); } });
+  const sumar = (l) => { if (!l?.length) return; anexos.push(...l); pintarAnexos(); toca(); $(".anexos", p).scrollIntoView({ block: "center", behavior: "smooth" }); };
+  $("#adjuntar", p).onclick = (e) => con(e.currentTarget, async () => {
+    const de = (await estadoDrive()).disponible ? await preguntar({ titulo: "Adjuntar", html: `<div class="origenes"><button value="telefono">${icono("telefono")}Del teléfono</button><button value="drive">${icono("drive")}De Google Drive</button></div>`, botones: [] }) : "telefono";
+    if (de === "telefono") sumar(await sistema("elegir_adjuntos"));
+    if (de !== "drive") return;
+    const x = await driveListo();
+    if (x) await ir("drive", { quien: x.correo, listo: (r) => { sumar(r.anexos); if (r.enlaces) { ponerEnlaces(ed, r.enlaces); vacioEd(); toca(); } } });
+  });
   pintarAnexos();
   $("#sin-cita", p)?.addEventListener("click", () => { conCita = false; $(".cita-previa", p).remove(); toca(); });
 
@@ -123,7 +131,7 @@ export async function verRedactar(p, d) {
     if (!l.length) { aviso("Escriba al menos un destinatario.", "mal"); return $("#c-para", p).focus(); }
     const mala = l.find((y) => !CORREO.test(y.correo));
     if (mala) return aviso(`La dirección “${mala.correo}” no es válida.`, "mal");
-    const falta = !c.asunto ? ["¿Enviar sin asunto?", "El correo no tiene asunto."] : !anexos.length && !heredados.length && /\badjunt/i.test(ed.innerText) ? ["¿Enviar sin adjuntos?", "El texto menciona un adjunto, pero no hay ninguno."] : null;
+    const falta = !c.asunto ? ["¿Enviar sin asunto?", "El correo no tiene asunto."] : !anexos.length && !heredados.length && !ed.querySelector('a[href*=".google.com/"]') && /\badjunt/i.test(ed.innerText) ? ["¿Enviar sin adjuntos?", "El texto menciona un adjunto, pero no hay ninguno."] : null;
     if (falta && !(await preguntar({ titulo: falta[0], texto: falta[1], botones: [{ valor: "si", texto: "Enviar" }] }))) return;
     con(x, async () => {
       p.classList.add("enviando");

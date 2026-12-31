@@ -19,7 +19,8 @@ Correo electrónico para Windows y Android, con el motor en Rust. Viene listo pa
 - La contraseña se guarda en el Administrador de credenciales de Windows o cifrada con una llave del Android Keystore, nunca legible en un archivo.
 - La copia para leer sin conexión queda en `%APPDATA%\sv.bernardofunes.lexbuzon` o en el espacio privado de la aplicación en el teléfono. En Android no se copia a la nube.
 - Las imágenes de internet dentro de los correos se bloquean hasta que el usuario pide verlas.
-- Aparte del correo, solo consulta GitHub (versiones nuevas) y, si está activado en Ajustes, Gravatar (fotos).
+- Aparte del correo, solo consulta GitHub (versiones nuevas) y, si el usuario lo activa, Gravatar (fotos) y Google Drive.
+- Drive se consulta con permiso de solo lectura, que se da en el navegador del usuario. El pase se guarda junto a la contraseña del correo.
 
 Este repositorio no contiene correos, contraseñas ni datos de clientes. Todo lo que hay en `pruebas/` es ficticio.
 
@@ -27,4 +28,6 @@ Este repositorio no contiene correos, contraseñas ni datos de clientes. Todo lo
 
 `pruebas/servidor.sh` levanta un servidor Dovecot local (Linux) y `LEXBUZON_SERVIDOR=1 cargo test -p nucleo` prueba el motor contra él. `pruebas/telefono.py` recorre la aplicación instalada en un Android virtual.
 
-Cada envío a `main` publica solo lo que tenga un número nuevo: Windows en `src-tauri/tauri.conf.json`, Android en `android/version.txt`. La firma de Android sale del secreto `FIRMA` del repositorio; si se pierde o cambia, los teléfonos rechazarán las actualizaciones.
+Cada envío a `main` publica solo lo que tenga un número nuevo: Windows en `src-tauri/tauri.conf.json`, Android en `android/version.txt`. El permiso de Drive se incluye al construir, desde los secretos `DRIVE_ID` y `DRIVE_SECRETO`; en Google es de uso personal, así que solo sirve para la cuenta que lo creó.
+
+La firma de Android sale del secreto `FIRMA` del repositorio; si se pierde o cambia, los teléfonos rechazarán las actualizaciones.

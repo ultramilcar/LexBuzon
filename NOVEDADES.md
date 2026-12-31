@@ -1,7 +1,4 @@
-Primera versión de LexBuzon para Windows 10 y 11 (64 bits).
-
-- Recibidos, Enviados, Borradores, Spam y Papelera en tarjetas, con el estado de cada correo a la vista.
-- Lo que se borra, mueve o marca en LexBuzon se refleja en Spaceship, y al revés.
-- Archivos: Clientes, Casos y Varios.
-- Exportación en PDF con respaldo (correo original y huella SHA-256).
-- Modo oscuro y claro, avisos de correos nuevos y actualización desde Ajustes.
+- Botón de Google Drive al redactar: busque sus archivos sin instalar nada de Google y adjunte una copia o ponga el enlace con el nombre del archivo.
+- LexBuzon solo puede ver y copiar lo que hay en su Drive; no puede cambiarlo ni borrarlo. Se desconecta desde Ajustes.
+- Los documentos de Google se adjuntan convertidos a PDF, Word, Excel o PowerPoint.
+- Las listas largas siguen cargando sin detenerse y los correos muy pesados muestran antes su contenido.

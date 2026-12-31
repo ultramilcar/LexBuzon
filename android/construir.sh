@@ -13,7 +13,7 @@ cp -r app/res/. "$O/res"
 cp app/AndroidManifest.xml "$O/"
 [ -z "${VERSIONES:-}" ] || sed -i 's/usesCleartextTraffic="false"/usesCleartextTraffic="true"/' "$O/AndroidManifest.xml"
 # Solo lo que usa el teléfono.
-for f in base.css tema.js nucleo.js iconos.js depurar.js correo.js fonts img movil; do cp -r "../ui/$f" "$O/assets/ui/"; done
+for f in base.css tema.js nucleo.js iconos.js depurar.js correo.js drive.js drive.css fonts img movil; do cp -r "../ui/$f" "$O/assets/ui/"; done
 rm -f "$O/assets/ui/img/icono-nombre.png"
 "$BT/aapt2" compile --dir "$O/res" -o "$O/res.zip"
 "$BT/aapt2" link -o "$O/base.apk" -I "$JAR" --manifest "$O/AndroidManifest.xml" -A "$O/assets" --java "$O/gen" \

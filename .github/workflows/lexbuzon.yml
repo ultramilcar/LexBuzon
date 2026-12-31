@@ -26,6 +26,10 @@ jobs:
       - run: |
           sudo pruebas/servidor.sh
           LEXBUZON_SERVIDOR=1 cargo test --locked -p nucleo -- --nocapture
+      - name: Drive contra un Google simulado
+        run: |
+          nohup python3 pruebas/google.py 8098 >/tmp/google.log 2>&1 & sleep 1
+          LEXBUZON_GOOGLE=http://127.0.0.1:8098 cargo test --locked -p nucleo --test drive -- --nocapture
       - name: Separador con punto y prefijo
         run: |
           sudo SEPARADOR=. PREFIJO=INBOX. pruebas/servidor.sh
@@ -54,6 +58,9 @@ jobs:
           $env:LEXBUZON_SPACESHIP = '1'
           cargo test --locked --release -p nucleo --test servidor saludo -- --nocapture
       - name: Instalador
+        env:
+          DRIVE_ID: ${{ secrets.DRIVE_ID }}
+          DRIVE_SECRETO: ${{ secrets.DRIVE_SECRETO }}
         run: |
           $v = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
           "VERSION=$v" >> $env:GITHUB_ENV
@@ -93,7 +100,10 @@ jobs:
           name: instalador
       - env:
           GH_TOKEN: ${{ github.token }}
+          DRIVE_ID: ${{ secrets.DRIVE_ID }}
+          DRIVE_SECRETO: ${{ secrets.DRIVE_SECRETO }}
         run: |
           v=$(jq -r .version src-tauri/tauri.conf.json)
           if gh release view "v$v" >/dev/null 2>&1; then echo "La versión $v ya está publicada."; exit 0; fi
+          if [ -z "$DRIVE_ID" ] || [ -z "$DRIVE_SECRETO" ]; then echo "::warning::Faltan los secretos DRIVE_ID y DRIVE_SECRETO: la versión $v queda lista, sin publicar."; exit 0; fi
           gh release create "v$v" LexBuzon-Instalador.exe --title "LexBuzon $v" --notes-file NOVEDADES.md --target "$GITHUB_SHA"

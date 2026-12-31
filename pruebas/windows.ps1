@@ -35,6 +35,9 @@ foreach ($raiz in "HKCU:", "HKLM:") {
 }
 $env:LEXBUZON_GUARDAR = "$PWD\guardados"
 [IO.File]::WriteAllBytes("$PWD\guardados\Escrito de prueba.pdf", (New-Object byte[] 48000))
+# Google simulado: el permiso de Drive se da en el navegador de Windows, como lo haría el usuario.
+Start-Process python -ArgumentList "pruebas/google.py", "8098" -RedirectStandardError google.log -WindowStyle Hidden
+$env:LEXBUZON_GOOGLE = "http://127.0.0.1:8098"
 Start-Process $programa
 Start-Sleep 12
 Escritorio "00-escritorio"
@@ -54,6 +57,8 @@ $texto = python -c "import pypdf,sys; print(' '.join(p.extract_text() for p in p
 Exigir (($texto -replace '\s', '') -match $huella) "la huella impresa en el PDF es la del correo original"
 Copy-Item -LiteralPath $pdf.FullName "$cap\exportado.pdf"
 Exigir ((cmdkey /list | Out-String) -match "LexBuzon") "la contraseña está en el Administrador de credenciales"
+Exigir ((cmdkey /list | Out-String) -match "google-drive") "el pase de Drive está en el Administrador de credenciales"
+Exigir (-not (Get-ChildItem "$env:APPDATA\sv.bernardofunes.lexbuzon" -Recurse -File -Include *.json | Select-String "pase-largo")) "el pase de Drive no queda en ningún archivo"
 Exigir (-not (Get-ChildItem "$env:APPDATA\sv.bernardofunes.lexbuzon" -Recurse -File -Include *.json | Select-String "clave-de-prueba")) "la contraseña no queda en ningún archivo"
 
 # Cerrar deja el programa junto al reloj; abrirlo otra vez muestra la misma ventana.

@@ -102,7 +102,9 @@ export function armar(ed, cita, reenvia) {
   const h = cita ? depurar(cita.html, {}).html : "", c = nodo("<div></div>");
   c.innerHTML = h;
   const linea = cita?.linea || "";
-  const texto = ed.innerText.replace(/\u00a0/g, " ").replace(/\n{3,}/g, "\n\n").trim() + (cita ? `\n\n${nodo(`<div>${linea.replace(/<br>/g, "\n")}</div>`).textContent}\n${(c.innerText || c.textContent).trim().split("\n").map((l) => (reenvia ? l : `> ${l}`)).join("\n")}` : "");
+  let texto = ed.innerText.replace(/\u00a0/g, " ").replace(/\n{3,}/g, "\n\n").trim() + (cita ? `\n\n${nodo(`<div>${linea.replace(/<br>/g, "\n")}</div>`).textContent}\n${(c.innerText || c.textContent).trim().split("\n").map((l) => (reenvia ? l : `> ${l}`)).join("\n")}` : "");
+  // En la versión sin formato se ve también a dónde lleva cada enlace.
+  ed.querySelectorAll("a[href]").forEach((a) => { const t = a.textContent.trim(), u = a.getAttribute("href"); if (t && !u.includes(t) && !texto.includes(`<${u}>`)) texto = texto.replace(t, () => `${t} <${u}>`); });
   const html = `<div style="font-family:Poppins,'Segoe UI',Arial,sans-serif;font-size:15px;line-height:1.6;color:#06141B">${ed.innerHTML}</div>${cita ? `<div style="margin-top:18px;font-family:Arial,sans-serif;font-size:13px;color:#4A5C6A">${linea}</div><blockquote style="margin:8px 0 0;padding-left:12px;border-left:2px solid #9BA8AB">${h}</blockquote>` : ""}`;
   return { html, texto };
 }

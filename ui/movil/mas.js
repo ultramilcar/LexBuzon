@@ -2,6 +2,7 @@
 import { $, $$, aviso, con, cuenta, esc, inicial, mal, nodo, orden, plural, preguntar, sistema } from "../nucleo.js";
 import { icono } from "../iconos.js";
 import { sencillo } from "../depurar.js";
+import { panelDrive } from "../drive.js";
 import { arrancar, carpeta, estado, ir, pedirClave, tema, usarCuenta, dibujarBarra, volver } from "./app.js";
 import { encabezado } from "./lista.js";
 
@@ -122,6 +123,7 @@ export async function verAjustes(p) {
     x.onclick = () => { e.hidden = true; };
     $(".sello", e).replaceWith(x);
   };
+  panelDrive().then((x) => x && $("#revisar-version", p).closest(".panel").before(x));
   pintarVersion();
   $("#revisar-version", p).onclick = (e) => con(e.currentTarget, async () => {
     if (!estado.nueva) return revisarVersion(true);
