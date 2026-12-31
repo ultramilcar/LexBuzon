@@ -13,7 +13,8 @@ function Escritorio($nombre) {
   $img.Save("$cap\$nombre.png")
 }
 function Exigir($bien, $que) { if ($bien) { "bien: $que" } else { Escritorio "falla"; throw "MAL: $que" } }
-function Ventana { (Get-Process lexbuzon -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0) }
+# Con la ventana oculta queda una auxiliar sin título, que no cuenta.
+function Ventana { Get-Process lexbuzon -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -like "*LexBuzon*" }
 
 # Servidor de correo de prueba
 Invoke-WebRequest "https://repo1.maven.org/maven2/com/icegreen/greenmail-standalone/2.1.3/greenmail-standalone-2.1.3.jar" -OutFile greenmail.jar
@@ -58,7 +59,10 @@ Exigir (-not (Get-ChildItem "$env:APPDATA\sv.bernardofunes.lexbuzon" -Recurse -F
 # Cerrar deja el programa junto al reloj; abrirlo otra vez muestra la misma ventana.
 $p = Ventana; $id = $p.Id
 $p.CloseMainWindow() | Out-Null; Start-Sleep 3
+Get-Process lexbuzon | Format-Table Id, MainWindowHandle, MainWindowTitle | Out-String
 Exigir (-not (Ventana) -and (Get-Process -Id $id -ErrorAction SilentlyContinue)) "al cerrar sigue activo sin ventana"
+python -c "import sys; sys.argv=['x','9993','0']; import imaplib,ssl; m=imaplib.IMAP4_SSL('127.0.0.1',9993,ssl_context=ssl._create_unverified_context()); m.login('ana@prueba.test','clave-de-prueba'); m.append('INBOX',None,None,'From: Juzgado Ficticio <j@tribunal.test>\r\nTo: ana@prueba.test\r\nSubject: Aviso de prueba\r\nMessage-ID: <aviso@tribunal.test>\r\n\r\nTexto'.encode())"
+Start-Sleep 4; Escritorio "92-aviso"
 Start-Process $programa; Start-Sleep 5
 Exigir ((Ventana).Id -eq $id) "al abrirlo de nuevo vuelve la misma ventana"
 

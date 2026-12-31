@@ -1,5 +1,6 @@
 """Dibuja el icono de LexBuzon y las imágenes del instalador. Uso: python3 recursos/icono.py"""
-import base64, os, struct, subprocess
+import base64, io, os, subprocess
+from PIL import Image
 from playwright.sync_api import sync_playwright
 A = os.path.dirname(os.path.abspath(__file__)); R = os.path.dirname(A)
 heros = base64.b64encode(open(f"{R}/ui/fonts/texgyreheros-regular.woff2", "rb").read()).decode()
@@ -43,10 +44,9 @@ with sync_playwright() as p:
     capas = []
     for t in (16, 20, 24, 32, 40, 48, 64, 128, 256):
         foto(svg(icono(chico=t <= 48), t), t, t, "/tmp/c.png"); capas.append((t, open("/tmp/c.png", "rb").read()))
-    pos = 6 + 16 * len(capas); cab = struct.pack("<HHH", 0, 1, len(capas)); cuerpo = b""
-    for t, b in capas:
-        cab += struct.pack("<BBBBHHII", t % 256, t % 256, 0, 0, 1, 32, len(b), pos + len(cuerpo)); cuerpo += b
-    open(f"{ic}/icon.ico", "wb").write(cab + cuerpo)
+    # Sin comprimir: la barra de tareas de Windows no siempre lee las capas PNG pequeñas.
+    im = [Image.open(io.BytesIO(b)).convert("RGBA") for _, b in capas]
+    im[-1].save(f"{ic}/icon.ico", format="ICO", sizes=[(t, t) for t, _ in capas], append_images=im[:-1], bitmap_format="bmp")
     open(f"{R}/ui/img/icono.svg", "w").write(icono())
     foto(svg(icono(nombre=True), 512), 512, 512, f"{R}/ui/img/icono-nombre.png")
     foto(svg(icono(nombre=True), 512), 512, 512, f"{A}/icono-con-nombre.png")

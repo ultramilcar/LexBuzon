@@ -86,6 +86,8 @@ fn main() {
                 .theme(Some(tauri::Theme::Dark))
                 .background_color(tauri::webview::Color(6, 20, 27, 255))
                 .visible(!en_silencio)
+                // El título lleva la cantidad de correos sin abrir.
+                .on_document_title_changed(|v, t| drop(v.set_title(&t)))
                 // Nada de un correo puede llevar la ventana a otra página.
                 .on_navigation(|u| u.scheme() == "tauri" || (u.scheme() == "http" && u.host_str() == Some("tauri.localhost")) || u.scheme() == "about")
                 .build()?;
