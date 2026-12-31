@@ -11,6 +11,7 @@ input, [contenteditable] { user-select: text; -webkit-user-select: text; }
 [hidden] { display: none !important; }
 :focus { outline: none; }
 :focus-visible { outline: 2px solid var(--tenue); outline-offset: 2px; }
+[contenteditable]:focus-visible { outline: none; }
 .i { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 ::-webkit-scrollbar { width: 0; height: 0; }
 input::placeholder { color: var(--tenue); opacity: .8; }

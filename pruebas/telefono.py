@@ -103,7 +103,7 @@ def entrada():
     toca("summary")
     for k, v in dict(imap="127.0.0.1", puerto_imap="9993", smtp="127.0.0.1", puerto_smtp="9465").items(): js(f"document.querySelector('[name={k}]').value='{v}'")
     foto("03-avanzada"); toca("form .ancho"); hay(".error:not([hidden])"); foto("04-clave-mala"); ok("explica la contraseña incorrecta", "no aceptó" in js("document.querySelector('.error').textContent"))
-    js("document.querySelector('[name=clave]').value=''"); toca("[name=clave]"); escribe("clave-de-prueba"); atras(); toca("form .ancho"); ok("se vincula", hay("[data-modo]", seg=30)); foto("05-avisos", 1)
+    js("document.querySelector('[name=clave]').value=''"); toca("[name=clave]"); escribe("clave-de-prueba"); atras(); toca("form .ancho"); ok("se vincula", hay("[data-modo]", seg=30)); foto("05-avisos", 2.5)
     toca("[data-modo=instante]"); foto("06-permiso", 1.2)
     if int(sh("getprop ro.build.version.sdk")) >= 33: ok("Android pide permiso para avisar", boton_android("allow", "permitir"))
     foto("07-bateria", 1.2); ok("pide la excepción de batería", boton_android("allow", "permitir"))
@@ -113,9 +113,10 @@ def entrada():
 
 @paso
 def tarjetas():
-    desliza("Certificación literal", True); ok("deslizar lo deja pendiente", js(f"{BUSCA}('.riel','Certificación literal').querySelector('.tarjeta').className.includes('pendiente')"))
+    desliza("Certificación literal", True); ok("deslizar lo deja pendiente", hasta(lambda: js(f"{BUSCA}('.riel','Certificación literal').querySelector('.tarjeta').className.includes('pendiente')"), 8))
     ok("y queda marcado en el servidor", hasta(lambda: "Flagged" in en("INBOX", "Certificaci")[0] if en("INBOX", "Certificaci") else "Flagged" in en("INBOX", "partida")[0], 12))
-    desliza("Mario Zelaya", False); hay("dialog[open]"); foto("09-borrar"); toca("dialog .rojo"); ok("borrar en el teléfono lo pasa a la Papelera de Spaceship", hasta(lambda: en("Trash", "Agradecimiento") and not en("INBOX", "Agradecimiento"), 15)); foto("10-borrado", 0.3)
+    time.sleep(1.5); desliza("Confirmación de reunión", False); ok("deslizar al otro lado pregunta antes de borrar", hay("dialog[open]")); foto("09-borrar"); toca("dialog button:not(.rojo)"); time.sleep(0.5)
+    js(f"{BUSCA}('.riel','Mario Zelaya').querySelector('.quitar').id='este'"); toca("#este"); toca("dialog .rojo"); ok("borrar en el teléfono lo pasa a la Papelera de Spaceship", hasta(lambda: en("Trash", "Agradecimiento") and not en("INBOX", "Agradecimiento"), 15)); foto("10-borrado", 0.3)
     m = imap(); m.select("INBOX"); u = m.search(None, "SUBJECT", "entregado")[1][0].split()[0]; m.store(u, "+FLAGS", r"(\Deleted)"); m.expunge(); m.logout()
     ok("lo borrado en Spaceship desaparece del teléfono", hasta(lambda: not js(f"!!{BUSCA}('.riel','Su envío fue entregado')"), 25))
     toca(".riel", "Consulta sobre arrendamiento", largo=700); ok("mantener presionado elige", hay("#mover")); foto("11-eleccion"); atras()
@@ -146,7 +147,7 @@ def enviar():
 
 @paso
 def desde_fuera():
-    sh("am start -a android.intent.action.SENDTO -d 'mailto:luis@prueba.test?subject=Desde%20un%20enlace' " + P); ok("una dirección de correo abre un mensaje nuevo", hay("#asunto") and hasta(lambda: js("document.querySelector('#asunto').value") == "Desde un enlace", 8)); foto("19-enlace", 1.2); atras(); foto("20-descartar", 0.5)
+    sh("am start -a android.intent.action.SENDTO -d 'mailto:luis@prueba.test?subject=Desde%20un%20enlace' " + P); ok("una dirección de correo abre un mensaje nuevo", hay("#asunto") and hasta(lambda: js("document.querySelector('#asunto').value") == "Desde un enlace", 8)); foto("19-enlace", 2.5); atras(); foto("20-descartar", 0.5)
     if js("!!document.querySelector('dialog[open]')"): toca("dialog button:not(.fuerte)")
     time.sleep(1); n = re.search(r"_id=(\d+)", sh("content query --uri content://media/external/downloads --projection _id:_display_name --where \"_display_name='Partida de nacimiento.pdf'\""))
     sh(f"am start -a android.intent.action.SEND -t application/pdf --eu android.intent.extra.STREAM content://media/external/downloads/{n[1]} -n {P}/.Principal"); ok("lo compartido desde otra aplicación queda adjunto", hay(".anexos .adjunto", "Partida", 20)); foto("21-compartido", 1); atras(); time.sleep(0.5)
@@ -173,8 +174,9 @@ def actualizar():
             b = lista if "json" in self.path else d; self.send_response(200); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
         def log_message(self, *a): pass
     threading.Thread(target=http.server.ThreadingHTTPServer(("127.0.0.1", 8099), S).serve_forever, daemon=True).start()
-    abrir(); toca("#barra [data-k=mas]"); toca(".losa", "Ajustes"); toca("#revisar-version"); ok("encuentra la versión nueva", hay("#version-nueva", "1.0.0")); foto("27-version")
-    sh(f"appops set {P} REQUEST_INSTALL_PACKAGES allow"); time.sleep(1); toca("#revisar-version"); ok("Android pide confirmar la actualización", boton_android("update", "actualizar", "install", seg=40))
+    abrir(); toca("#barra [data-k=mas]"); toca(".losa", "Ajustes"); toca("#revisar-version"); ok("encuentra la versión nueva", hay("#version-nueva", "1.0.0"))
+    if "settings" not in foco(): foto("27-version"); toca("#revisar-version")
+    ok("lleva al permiso para instalar", hasta(lambda: "settings" in foco(), 10)); foto("27-permiso-instalar", 1); sh(f"appops set {P} REQUEST_INSTALL_PACKAGES allow"); time.sleep(1); atras(); ok("Android pide confirmar la actualización", boton_android("update", "actualizar", "install", seg=40))
     boton_android("update anyway", "install without scanning", seg=5)
     ok("se actualiza sola", hasta(lambda: "versionName=1.0.0" in sh(f"dumpsys package {P}"), 60)); time.sleep(2)
     ok("conserva la cuenta y los correos", abrir() and hay(".riel", "Certificación literal", 30)); llega("Despues de actualizar"); ok("y sigue recibiendo", hay(".riel", "Despues de actualizar", 30)); foto("28-actualizada")
@@ -191,7 +193,7 @@ def aspecto():
 
 adb("wait-for-device"); sh("while [ \"$(getprop sys.boot_completed)\" != 1 ]; do sleep 1; done", 200)
 for p in (9993, 9465, 8099): print(adb("reverse", f"tcp:{p}", f"tcp:{p}"))
-adb("logcat", "-c")
+sh("settings put global hide_error_dialogs 1"); time.sleep(25); adb("logcat", "-c")
 for f in pasos:
     print(f"\n── {f.__name__}", flush=True)
     try: f()
@@ -201,6 +203,6 @@ for f in pasos:
             if P not in foco(): abrir()
             for _ in range(4): js("document.querySelector('dialog[open]')?.close()"); js("window.__atras()"); time.sleep(0.6)
         except Exception: pass
-r = adb("logcat", "-d", "-v", "time"); open(f"{C}/registro.txt", "w").write("\n".join(l for l in r.splitlines() if re.search(r"AndroidRuntime|lexbuzon|LexBuzon|chromium|DEBUG", l)))
+r = adb("logcat", "-d", "-v", "time"); open(f"{C}/registro.txt", "w").write("\n".join(l for l in r.splitlines() if re.search(r"AndroidRuntime|/ndroid.lexbuzon|LexBuzon|chromium|DEBUG|lowmemory", l)))
 ok("ningún cierre inesperado", not re.search(r"FATAL EXCEPTION[^\n]*\n[^\n]*" + re.escape(P), r) and f">>> {P} <<<" not in r)
 print("\n" + ("\n".join(malos) or "TODO BIEN")); open(f"{C}/resultado.txt", "w").write("\n".join(malos) or "TODO BIEN"); sys.exit(bool(malos))

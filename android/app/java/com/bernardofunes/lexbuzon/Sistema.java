@@ -97,10 +97,9 @@ final class Sistema {
             case "actualizar" -> {
                 Actualizador.Nueva n = Actualizador.buscar(v);
                 if (n == null) throw new Nucleo.Falla("Ya tiene la última versión.");
-                if (!v.getPackageManager().canRequestPackageInstalls()) {
-                    abrir(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + v.getPackageName())), "");
-                    throw new Nucleo.Falla("Permita a LexBuzon instalar aplicaciones y pulse Actualizar de nuevo.");
-                }
+                // Android pide una sola vez este permiso; al volver de esa pantalla se continúa.
+                if (!v.getPackageManager().canRequestPackageInstalls() && !Sistema.<Boolean>esperar(c -> v.permisoInstalar(c::complete)))
+                    throw new Nucleo.Falla("Para actualizar, permita a LexBuzon instalar aplicaciones.");
                 Actualizador.instalar(v, n);
             }
             default -> throw new Nucleo.Falla("Orden desconocida: " + que);
@@ -206,8 +205,8 @@ final class Sistema {
                 public void onPageFinished(WebView x, String u) {
                     if (ya) return;
                     ya = true;
-                    // Un instante para que las letras incluidas terminen de cargarse.
-                    x.postDelayed(() -> f.accept(x.createPrintDocumentAdapter("LexBuzon")), 450);
+                    // Un instante para que las letras incluidas terminen de cargarse. Espera la ventana, porque esta vista no está en pantalla y sus propias esperas nunca se cumplirían.
+                    v.raiz.postDelayed(() -> f.accept(x.createPrintDocumentAdapter("LexBuzon")), 450);
                 }
             });
             w.loadDataWithBaseURL(null, html, "text/html", "utf-8", null);

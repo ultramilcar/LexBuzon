@@ -44,7 +44,7 @@ import java.util.function.Consumer;
 public class Principal extends Activity {
     private static final String CASA = "https://appassets.androidplatform.net";
     private static final String POLITICA = "default-src 'self'; script-src 'self'; img-src 'self' data: blob: https: http:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'";
-    private static final int ELEGIR = 1;
+    private static final int ELEGIR = 1, INSTALAR = 3;
 
     /** Las fotos van en su propia fila: si internet está lento, no frenan los correos. */
     private static final ExecutorService HILOS = Executors.newCachedThreadPool(), FOTOS = Executors.newFixedThreadPool(3);
@@ -264,6 +264,10 @@ public class Principal extends Activity {
 
     @Override
     protected void onActivityResult(int que, int r, Intent d) {
+        if (que == INSTALAR && alPermitir != null) {
+            alPermitir.accept(getPackageManager().canRequestPackageInstalls());
+            alPermitir = null;
+        }
         if (que != ELEGIR || alElegir == null) return;
         Consumer<List<Uri>> f = alElegir;
         alElegir = null;
@@ -283,6 +287,13 @@ public class Principal extends Activity {
             }
             alPermitir = f;
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 2);
+        });
+    }
+
+    void permisoInstalar(Consumer<Boolean> f) {
+        runOnUiThread(() -> {
+            alPermitir = f;
+            startActivityForResult(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())), INSTALAR);
         });
     }
 

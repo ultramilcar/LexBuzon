@@ -3,8 +3,8 @@
 # Uso: android/construir.sh "arm64-v8a" salida.apk        (VERSION, VERSIONES y DEPURABLE solo se cambian en las pruebas)
 # La biblioteca de cada arquitectura se deja antes en android/obra/lib (android/nativo.sh).
 set -euo pipefail
-cd "$(dirname "$0")"
 ABIS=$1; SALIDA=$(realpath -m "$2")
+cd "$(dirname "$0")"
 SDK=${ANDROID_HOME:?}; BT=$SDK/build-tools/35.0.0; JAR=$SDK/platforms/android-35/android.jar
 V=${VERSION:-$(tr -d '[:space:]' < version.txt)}; IFS=. read -r a b c <<< "$V"; CODIGO=$((a * 10000 + b * 100 + c))
 O=$PWD/obra; rm -rf "$O"/{res,gen,clases,dex,assets,apk}; mkdir -p "$O"/{res,gen,clases,dex,assets/ui,apk/lib}
