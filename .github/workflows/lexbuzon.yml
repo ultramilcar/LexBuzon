@@ -1,0 +1,12 @@
+name: LexBuzon
+on:
+  push:
+    branches: [construccion]
+jobs:
+  sondeo:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          (sleep 2; printf 'a1 CAPABILITY\r\n'; sleep 2; printf 'a2 LOGOUT\r\n'; sleep 2) | timeout 20 openssl s_client -connect mail.spacemail.com:993 -servername mail.spacemail.com -crlf 2>&1 | grep -E "^\*|^a[0-9]|Verif|subject|Protocol|New,"
+          echo ----
+          (sleep 2; printf 'EHLO prueba.example\r\n'; sleep 2; printf 'QUIT\r\n'; sleep 1) | timeout 20 openssl s_client -connect mail.spacemail.com:465 -servername mail.spacemail.com -crlf 2>&1 | grep -E "^[0-9]{3}|Verif"
