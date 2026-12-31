@@ -87,6 +87,12 @@ def boton_android(*textos, seg=12):
                 a, b, c, d = map(int, m.groups()); sh(f"input tap {(a + c) // 2} {(b + d) // 2}"); time.sleep(1); return True
     return hasta(f, seg)
 
+def sin_tropiezos():
+    """El teléfono virtual recién encendido a veces muestra que su propio inicio no responde."""
+    for _ in range(6):
+        if "Not Responding" not in foco() and not re.search("mCurrentFocus=null", foco()): return
+        boton_android("wait", "close app", seg=4); time.sleep(3)
+
 # ── El servidor, visto desde fuera ──
 def imap():
     m = imaplib.IMAP4_SSL("127.0.0.1", 9993, ssl_context=ssl._create_unverified_context()); m.login("ana@prueba.test", "clave-de-prueba"); return m
@@ -103,7 +109,7 @@ def paso(f): pasos.append(f); return f
 @paso
 def entrada():
     print(adb("install", "-r", f"{APK}/antigua.apk", t=180)); sh("settings put secure show_ime_with_hard_keyboard 1"); sh("input keyevent 82")
-    t = sh(f"am start -W -n {P}/.Principal"); print(t); unir(); ok("abre en la pantalla para vincular el correo", hay("form")); foto("01-entrada", 1.5)
+    t = sh(f"am start -W -n {P}/.Principal"); print(t); time.sleep(3); sin_tropiezos(); unir(); ok("abre en la pantalla para vincular el correo", hay("form")); foto("01-entrada", 1.5)
     toca("[name=nombre]"); escribe("Ana Ejemplo"); foto("02-teclado", 1)
     ok("el teclado no tapa el campo", js("document.activeElement.getBoundingClientRect().bottom<innerHeight && innerHeight<screen.height*0.8"))
     toca("[name=correo]"); escribe("ana@prueba.test"); toca("[name=clave]"); escribe("mala"); sin_teclado()
@@ -154,7 +160,7 @@ def enviar():
 
 @paso
 def desde_fuera():
-    sh("am start -a android.intent.action.SENDTO -d 'mailto:luis@prueba.test?subject=Desde%20un%20enlace' " + P); ok("una dirección de correo abre un mensaje nuevo", hay("#asunto") and hasta(lambda: js("document.querySelector('#asunto').value") == "Desde un enlace", 8)); foto("19-enlace", 2.5); sin_teclado(); atras(); foto("20-descartar", 0.5); ok("atrás pregunta antes de perder un mensaje", js("!!document.querySelector('dialog[open]')")); libre()
+    sh("am start -a android.intent.action.SENDTO -d 'mailto:luis@prueba.test?subject=Desde%20un%20enlace' " + P); ok("una dirección de correo abre un mensaje nuevo", hay("#asunto") and hay("#editor") and hasta(lambda: js("document.querySelector('#asunto').value") == "Desde un enlace", 8)); foto("19-enlace", 2.5); escribe("Hola"); sin_teclado(); atras(); foto("20-descartar", 0.5); ok("atrás pregunta antes de perder un mensaje", js("!!document.querySelector('dialog[open]')")); libre()
     n = re.search(r"_id=(\d+)", sh("content query --uri content://media/external/downloads --projection _id:_display_name --where \"_display_name='Partida de nacimiento.pdf'\""))
     sh(f"am start -a android.intent.action.SEND -t application/pdf --eu android.intent.extra.STREAM content://media/external/downloads/{n[1]} -n {P}/.Principal"); ok("lo compartido desde otra aplicación queda adjunto", hay(".anexos .adjunto", "Partida", 20)); foto("21-compartido", 1); libre()
     sh(f"am start -a android.intent.action.SEND -t application/pdf --eu android.intent.extra.STREAM file:///data/data/{P}/shared_prefs/lexbuzon.xml -n {P}/.Principal"); ok("otra aplicación no puede sacar archivos internos", hay(".aviso", "no se puede adjuntar", 10) and not js("!!document.querySelector('.anexos .adjunto')")); foto("22-rechazado", 0.1); libre()
@@ -179,8 +185,9 @@ def actualizar():
             b = lista if "json" in self.path else d; self.send_response(200); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
         def log_message(self, *a): pass
     threading.Thread(target=http.server.ThreadingHTTPServer(("127.0.0.1", 8099), S).serve_forever, daemon=True).start()
-    abrir(); toca("#barra [data-k=mas]"); toca(".losa", "Ajustes"); toca("#revisar-version"); ok("encuentra la versión nueva", hay("#version-nueva", "1.0.0"))
-    if "settings" not in foco(): foto("27-version"); toca("#revisar-version")
+    abrir(); toca("#barra [data-k=mas]"); toca(".losa", "Ajustes")
+    if not hay("#version-nueva", "1.0.0", 9): toca("#revisar-version")
+    ok("encuentra la versión nueva", hay("#version-nueva", "1.0.0")); foto("27-version"); toca("#revisar-version")
     ok("lleva al permiso para instalar", hasta(lambda: "settings" in foco(), 10)); foto("27-permiso-instalar", 1); sh(f"appops set {P} REQUEST_INSTALL_PACKAGES allow"); time.sleep(1); atras(); ok("Android pide confirmar la actualización", boton_android("update", "actualizar", "install", seg=40))
     boton_android("update anyway", "install without scanning", seg=5)
     ok("se actualiza sola", hasta(lambda: "versionName=1.0.0" in sh(f"dumpsys package {P}"), 60)); time.sleep(2)
@@ -191,14 +198,14 @@ def aspecto():
     toca("#barra [data-k=archivos]"); foto("29-archivos", 1); toca("#barra [data-k=mas]"); toca(".losa", "Modo claro"); foto("30-claro-mas", 1); toca("#barra [data-k=recibidos]"); foto("31-claro", 1)
     sh("settings put system accelerometer_rotation 0"); sh("settings put system user_rotation 1"); foto("32-horizontal", 3); sh("settings put system user_rotation 0"); time.sleep(2)
     sh("settings put system font_scale 1.3"); foto("33-letra-grande", 3); sh("settings put system font_scale 1.0"); time.sleep(1.5)
-    inicio(); sh(f"am force-stop {P}"); sh(f"am start -n {P}/.Principal"); foto("34-inicio", 0.25); foto("35-abierta", 3); t = sh(f"am force-stop {P}; am start -W -n {P}/.Principal"); print(re.findall("TotalTime.*", t)); unir()
+    inicio(); sh(f"am force-stop {P}"); sh(f"am start -n {P}/.Principal"); foto("34-inicio", 0.25); foto("35-abriendo", 1); foto("35-abierta", 3); t = sh(f"am force-stop {P}; am start -W -n {P}/.Principal"); print(re.findall("TotalTime.*", t)); unir()
     sh("svc wifi disable; svc data disable"); time.sleep(3); ok("sin internet siguen los correos guardados", hay(".riel")); foto("36-sin-red", 2); sh("svc wifi enable; svc data enable")
     print(sh(f"dumpsys meminfo {P} | grep -E 'TOTAL PSS|TOTAL:'")); inicio()
     sh("input swipe 540 1900 540 500 200"); foto("37-icono", 1.5)
 
 adb("wait-for-device"); sh("while [ \"$(getprop sys.boot_completed)\" != 1 ]; do sleep 1; done", 200)
 for p in (9993, 9465, 8099): print(adb("reverse", f"tcp:{p}", f"tcp:{p}"))
-sh("settings put global hide_error_dialogs 1"); time.sleep(25); adb("logcat", "-G", "16M"); adb("logcat", "-c")
+time.sleep(30); sin_tropiezos(); adb("logcat", "-G", "16M"); adb("logcat", "-c")
 for f in pasos:
     print(f"\n── {f.__name__}", flush=True)
     try: f()
@@ -208,6 +215,6 @@ for f in pasos:
             if "Principal" not in foco(): abrir()
             libre()
         except Exception: pass
-r = adb("logcat", "-d", "-v", "time"); open(f"{C}/registro.txt", "w").write("\n".join(l for l in r.splitlines() if re.search(r"AndroidRuntime|lexbuzon|LexBuzon|chromium|DEBUG|lowmemory|ANR|am_", l) and not re.search(r"artd|ziparchive|StrictMode|cr_", l)))
+r = adb("logcat", "-d", "-v", "time"); print(re.findall(r"Interfaz lista en \d+ ms", r)); open(f"{C}/registro.txt", "w").write("\n".join(l for l in r.splitlines() if re.search(r"AndroidRuntime|lexbuzon|LexBuzon|chromium|DEBUG|lowmemory|ANR|am_", l) and not re.search(r"artd|ziparchive|StrictMode|cr_", l)))
 ok("ningún cierre inesperado", not re.search(r"FATAL EXCEPTION[^\n]*\n[^\n]*" + re.escape(P), r) and f">>> {P} <<<" not in r)
 print("\n" + ("\n".join(malos) or "TODO BIEN")); open(f"{C}/resultado.txt", "w").write("\n".join(malos) or "TODO BIEN"); sys.exit(bool(malos))

@@ -149,6 +149,7 @@ escuchar((a) => {
   if (a.tipo === "cambio" && a.cuenta === cuenta.actual) refrescar();
   if (a.tipo === "nuevo" && a.cuenta === cuenta.actual && a.visible) aviso(a.correos.length === 1 ? `Correo nuevo de ${a.correos[0].de}` : `${a.correos.length} correos nuevos`);
   if (a.tipo === "abrir" || a.tipo === "escribir") deFuera(a);
+  if (a.tipo === "mensaje") mal(a.texto);
 });
 
 /** Botón o gesto de atrás. Devuelve true si la aplicación lo resolvió. */

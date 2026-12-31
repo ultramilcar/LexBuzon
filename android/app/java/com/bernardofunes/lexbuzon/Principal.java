@@ -10,8 +10,11 @@ import android.net.MailTo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Process;
+import android.os.SystemClock;
+import android.util.Log;
+import android.view.Gravity;
 import android.view.View;
-import android.view.ViewTreeObserver;
 import android.view.WindowInsets;
 import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
@@ -23,6 +26,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -53,6 +57,7 @@ public class Principal extends Activity {
     WebView vista;
     private Sistema sistema;
     private boolean lista;
+    private ImageView portada;
     private final Map<Integer, byte[]> respuestas = new ConcurrentHashMap<>();
     private final List<JSONObject> guardados = new ArrayList<>();
     private Consumer<List<Uri>> alElegir;
@@ -81,16 +86,11 @@ public class Principal extends Activity {
             pintarMargenes();
             return WindowInsets.CONSUMED;
         });
-        // La pantalla de inicio se queda hasta que la interfaz esté dibujada.
-        long tope = System.currentTimeMillis() + 3000;
-        raiz.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
-            @Override
-            public boolean onPreDraw() {
-                if (!lista && System.currentTimeMillis() < tope) return false;
-                raiz.getViewTreeObserver().removeOnPreDrawListener(this);
-                return true;
-            }
-        });
+        // El dibujo de inicio se queda hasta que la interfaz esté lista, sin detener la ventana.
+        portada = new ImageView(this);
+        portada.setImageResource(R.drawable.inicio_img);
+        int lado = Math.round(138 * getResources().getDisplayMetrics().density);
+        raiz.addView(portada, new FrameLayout.LayoutParams(lado, lado, Gravity.CENTER));
         HILOS.execute(() -> Archivos.limpiar(this));
         if (b == null) recibir(getIntent());
     }
@@ -172,7 +172,11 @@ public class Principal extends Activity {
 
     /** Muestra un mensaje de error de la propia aplicación. */
     void decir(String t) {
-        js("import('/nucleo.js').then(m=>m.aviso(" + JSONObject.quote(String.valueOf(t)) + ",'mal'))");
+        try {
+            aviso(new JSONObject().put("tipo", "mensaje").put("texto", t));
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     void aviso(JSONObject a) {
@@ -186,7 +190,12 @@ public class Principal extends Activity {
     void yaLista() {
         runOnUiThread(() -> {
             lista = true;
-            raiz.invalidate();
+            if (portada != null) {
+                ImageView p = portada;
+                portada = null;
+                p.animate().alpha(0).setDuration(160).withEndAction(() -> raiz.removeView(p));
+                Log.i("LexBuzon", "Interfaz lista en " + (SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime()) + " ms");
+            }
             pintarMargenes();
             guardados.forEach(this::aviso);
             guardados.clear();
