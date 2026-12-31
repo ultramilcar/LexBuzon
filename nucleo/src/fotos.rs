@@ -16,14 +16,6 @@ fn uri(b: &[u8]) -> Option<String> {
     Some(format!("data:image/{tipo};base64,{}", base64::engine::general_purpose::STANDARD.encode(b)))
 }
 
-fn seguridad() -> ureq::tls::TlsConfig {
-    use ureq::tls::*;
-    #[cfg(feature = "propia")]
-    return TlsConfig::builder().provider(TlsProvider::Rustls).root_certs(RootCerts::WebPki).build();
-    #[cfg(not(feature = "propia"))]
-    TlsConfig::builder().provider(TlsProvider::NativeTls).root_certs(RootCerts::PlatformVerifier).build()
-}
-
 pub fn leer(dir: &Path, correo: &str, buscar: bool) -> Option<String> {
     if let Ok(b) = std::fs::read(ruta(dir, correo, "propia")) {
         return uri(&b);
@@ -37,15 +29,11 @@ pub fn leer(dir: &Path, correo: &str, buscar: bool) -> Option<String> {
         return uri(&std::fs::read(&copia).ok()?);
     }
     let h = crate::exportar::huella(correo.trim().to_lowercase().as_bytes());
-    let agente: ureq::Agent = ureq::Agent::config_builder()
-        .tls_config(seguridad())
-        .timeout_global(Some(Duration::from_secs(10)))
-        .build()
-        .into();
-    let b = match agente.get(format!("https://gravatar.com/avatar/{h}?s=160&d=404")).call() {
-        Ok(mut r) => r.body_mut().with_config().limit(2 << 20).read_to_vec().ok()?,
-        Err(ureq::Error::StatusCode(404)) => vec![],
-        Err(_) => return None,
+    let mut r = crate::red::agente(Duration::from_secs(10)).get(format!("https://gravatar.com/avatar/{h}?s=160&d=404")).call().ok()?;
+    let b = match r.status().as_u16() {
+        200 => r.body_mut().with_config().limit(2 << 20).read_to_vec().ok()?,
+        404 => vec![],
+        _ => return None,
     };
     std::fs::create_dir_all(copia.parent()?).ok()?;
     std::fs::write(&copia, &b).ok()?;

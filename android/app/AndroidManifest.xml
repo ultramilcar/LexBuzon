@@ -46,6 +46,13 @@
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="mailto"/>
             </intent-filter>
+            <!-- Botón “Volver a LexBuzon” después de dar el permiso de Drive en el navegador. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="lexbuzon" android:host="volver"/>
+            </intent-filter>
             <!-- Compartir un archivo hacia LexBuzon para enviarlo por correo. -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND"/>

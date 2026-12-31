@@ -2,7 +2,7 @@
 import hashlib, http.server, imaplib, json, os, re, ssl, subprocess, sys, threading, time, traceback, urllib.request
 import websocket
 C = sys.argv[1]; os.makedirs(C, exist_ok=True); P = "com.bernardofunes.lexbuzon"; malos = []
-APK = "android/salida"
+APK = "android/salida"; V = open("android/version.txt").read().strip()
 
 def adb(*a, t=60, bruto=False):
     r = subprocess.run(["adb", *a], capture_output=True, timeout=t)
@@ -168,6 +168,19 @@ def desde_fuera():
     sh(f"am start -a android.intent.action.SEND -t application/pdf --eu android.intent.extra.STREAM file:///data/data/{P}/shared_prefs/lexbuzon.xml -n {P}/.Principal"); ok("otra aplicación no puede sacar archivos internos", hay(".aviso", "no se puede adjuntar", 10) and not js("!!document.querySelector('.anexos .adjunto')")); foto("22-rechazado", 0.1); libre()
 
 @paso
+def drive():
+    sh("echo '_ --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line"); sh("am set-debug-app --persistent com.android.chrome")
+    toca("#barra .escribir"); hay("#editor"); time.sleep(1); escribe("ana@prueba.test"); toca("#asunto"); escribe("Con Drive"); toca("#editor"); escribe("Le comparto los documentos"); sin_teclado()
+    toca("#adjuntar"); foto("50-adjuntar"); toca(".origenes [value=drive]"); toca("dialog .fuerte", "Abrir"); ok("abre el navegador para dar el permiso", hasta(lambda: P not in foco().split("mFocusedApp")[0], 30)); time.sleep(5); boton_android("no thanks", seg=8); foto("51-navegador", 1.5)
+    if not boton_android("volver a lexbuzon", seg=25): print("  (el navegador no mostró el botón de volver)"); sh(f"am start -n {P}/.Principal")
+    ok("vuelve con Drive conectado", hasta(lambda: "Principal" in foco(), 10) and hay(".pieza", "Contrato", 40)); foto("52-drive", 1.5)
+    toca(".pieza", "Contrato"); toca(".pieza", "Propuesta"); foto("53-elegidos"); toca("[data-copia]"); toca("dialog .fuerte", "PDF"); ok("adjunta copias de Drive", hay(".anexos .adjunto", "Propuesta de honorarios.pdf", 25)); foto("54-adjuntos", 1)
+    toca("#adjuntar"); toca(".origenes [value=drive]"); hay(".pieza"); time.sleep(1); toca("[data-s=unidad]"); toca(".pieza", "Casos 2026"); hay(".pieza", "Audiencia"); atras(); ok("atrás sube a la carpeta anterior", hay(".pieza", "Plantillas")); toca(".pieza", "Casos 2026"); toca(".pieza", "Audiencia"); foto("55-carpeta"); toca("[data-enlace]"); toca("dialog .fuerte"); ok("pone el enlace con el nombre del archivo", hay("#editor a", "Audiencia grabada.mp4")); foto("56-enlace", 1)
+    toca("#enviar"); ok("envía lo de Drive", hasta(lambda: en("Sent", "Con Drive"), 30)); m = imap(); m.select("Sent", True); t = m.fetch(m.search(None, "SUBJECT", '"Con Drive"')[1][0].split()[-1], "(BODY.PEEK[])")[1][0][1].decode(errors="replace"); m.logout()
+    ok("van los dos archivos y el enlace", t.count("Content-Disposition: attachment") == 2 and "drive.google.com/file/d/f6" in t.replace("=\r\n", "")); libre()
+    ok("el pase de Drive no queda a la vista en ningún archivo", "./" not in sh(f"run-as {P} grep -rl pase-largo ."))
+
+@paso
 def avisos():
     inicio(); ok("la vigilancia queda en marcha", "Atento" in sh(f"dumpsys activity services {P}"))
     t = time.time(); llega("Audiencia reprogramada"); ok("avisa al instante con la aplicación cerrada", avisado("Audiencia reprogramada")); print(f"  tardó {time.time() - t:.1f} s")
@@ -181,19 +194,19 @@ def avisos():
 @paso
 def actualizar():
     d = open(f"{APK}/prueba.apk", "rb").read()
-    lista = json.dumps([{"tag_name": "v9.9.9", "assets": []}, {"tag_name": "android-v1.0.0", "assets": [{"name": "LexBuzon.apk", "browser_download_url": "http://127.0.0.1:8099/LexBuzon.apk", "digest": "sha256:" + hashlib.sha256(d).hexdigest()}]}]).encode()
+    lista = json.dumps([{"tag_name": "v9.9.9", "assets": []}, {"tag_name": f"android-v{V}", "assets": [{"name": "LexBuzon.apk", "browser_download_url": "http://127.0.0.1:8099/LexBuzon.apk", "digest": "sha256:" + hashlib.sha256(d).hexdigest()}]}]).encode()
     class S(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
             b = lista if "json" in self.path else d; self.send_response(200); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
         def log_message(self, *a): pass
     threading.Thread(target=http.server.ThreadingHTTPServer(("127.0.0.1", 8099), S).serve_forever, daemon=True).start()
     abrir(); toca("#barra [data-k=mas]"); toca(".losa", "Ajustes")
-    if not hay("#version-nueva", "1.0.0", 9): toca("#revisar-version")
-    ok("encuentra la versión nueva", hay("#version-nueva", "1.0.0") or "settings" in foco())
+    if not hay("#version-nueva", V, 9): toca("#revisar-version")
+    ok("encuentra la versión nueva", hay("#version-nueva", V) or "settings" in foco())
     if "settings" not in foco(): foto("27-version"); toca("#revisar-version")
     ok("lleva al permiso para instalar", hasta(lambda: "settings" in foco(), 10)); foto("27-permiso-instalar", 1); sh(f"appops set {P} REQUEST_INSTALL_PACKAGES allow"); time.sleep(1); atras(); ok("Android pide confirmar la actualización", boton_android("update", "actualizar", "install", seg=40))
     boton_android("update anyway", "install without scanning", seg=5)
-    ok("se actualiza sola", hasta(lambda: "versionName=1.0.0" in sh(f"dumpsys package {P}"), 60)); time.sleep(2)
+    ok("se actualiza sola", hasta(lambda: f"versionName={V}" in sh(f"dumpsys package {P}"), 60)); time.sleep(2)
     ok("conserva la cuenta y los correos", abrir() and hay(".riel", "Certificación literal", 30)); llega("Despues de actualizar"); ok("y sigue recibiendo", hay(".riel", "Despues de actualizar", 30)); foto("28-actualizada")
 
 @paso
@@ -207,7 +220,7 @@ def aspecto():
     sh("input swipe 540 1900 540 500 200"); foto("37-icono", 1.5)
 
 adb("wait-for-device"); sh("while [ \"$(getprop sys.boot_completed)\" != 1 ]; do sleep 1; done", 200)
-for p in (9993, 9465, 8099): print(adb("reverse", f"tcp:{p}", f"tcp:{p}"))
+for p in (9993, 9465, 8099, 8098): print(adb("reverse", f"tcp:{p}", f"tcp:{p}"))
 time.sleep(20)
 # Un Android recién creado actualiza los servicios de Google y al hacerlo cierra las aplicaciones abiertas: se espera a que termine.
 # Sin tarjeta gráfica, dibujar 1080x2400 satura la máquina de pruebas; con menos puntos se ve la misma distribución.

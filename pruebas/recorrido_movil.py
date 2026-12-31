@@ -44,7 +44,7 @@ with sync_playwright() as p:
     tarj("Su estado de cuenta").tap(); g.wait_for_selector(".marco"); foto("12-con-diseno", 900); ok("advierte remitente dudoso", arriba(".alerta").count() == 1); ok("bloquea imágenes", arriba("#remotas").is_visible())
     if arriba("#ampliar").is_visible(): arriba("#ampliar button").tap(); foto("13-ampliado", 400)
     atras(); tarj("Confirmación de reunión").tap(); g.wait_for_selector(".marco"); foto("14-sencillo", 800)
-    g.tap("#contestar"); g.wait_for_selector("#editor"); g.wait_for_timeout(500); g.keyboard.type("Buenas tardes, confirmado para el viernes. Le espero."); g.tap("#adjuntar"); g.wait_for_selector(".anexos .adjunto"); foto("15-contestar", 700)
+    g.tap("#contestar"); g.wait_for_selector("#editor"); g.wait_for_timeout(500); g.keyboard.type("Buenas tardes, confirmado para el viernes. Le espero."); g.tap("#adjuntar"); g.wait_for_timeout(500); g.is_visible(".origenes") and g.tap(".origenes [value=telefono]"); g.wait_for_selector(".anexos .adjunto"); foto("15-contestar", 700)
     g.tap("#enviar"); g.wait_for_selector(".aviso.bien", timeout=15000); foto("16-enviado", 500); atras()
     seccion("enviados"); foto("17-enviados", 1200); ok("copia en Enviados", arriba(".riel:has-text('Re: Confirmación')").count() == 1)
     seccion("recibidos"); tarj("Recibo de pago").tap(); g.wait_for_selector(".marco"); g.wait_for_timeout(400); g.tap("#trasladar"); g.wait_for_timeout(500); arriba("[data-b=Varios]").tap(); arriba("#buscar-destino").fill("Recibos"); foto("18-trasladar", 300); arriba(".nueva").tap(); g.wait_for_timeout(1500)

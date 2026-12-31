@@ -2,11 +2,13 @@
 pub mod base;
 pub mod carpetas;
 pub mod conexion;
+pub mod drive;
 pub mod enviar;
 pub mod exportar;
 pub mod fotos;
 pub mod mensaje;
 pub mod motor;
+mod red;
 
 use motor::{Medida, Motor};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
@@ -71,6 +73,7 @@ pub struct Buzones {
     ajustes: Mutex<Value>,
     ficha: AtomicU64,
     ritmo: Mutex<(bool, Medida)>,
+    drive: drive::Drive,
 }
 
 fn dato<T: DeserializeOwned>(v: &Value, k: &str) -> Result<T, String> {
@@ -100,7 +103,8 @@ impl Buzones {
             motores.push(Motor::iniciar(c, &dir, comun.clone(), atento, medida)?);
         }
         let ajustes = leer(&dir.join("ajustes.json")).unwrap_or(json!({}));
-        Ok(Buzones { dir, comun, motores: Mutex::new(motores), ajustes: Mutex::new(ajustes), ficha: AtomicU64::new(1), ritmo: Mutex::new((atento, medida)) })
+        let drive = drive::Drive::abrir(&dir, comun.clone());
+        Ok(Buzones { drive, dir, comun, motores: Mutex::new(motores), ajustes: Mutex::new(ajustes), ficha: AtomicU64::new(1), ritmo: Mutex::new((atento, medida)) })
     }
 
     fn motores(&self) -> std::sync::MutexGuard<'_, Vec<Arc<Motor>>> {
@@ -263,6 +267,13 @@ impl Buzones {
             "guardar_borrador" => listo(m()?.guardar_borrador(serde_json::from_value(v["correo"].clone()).map_err(|e| e.to_string())?)),
             "foto" => Ok(json!(fotos::leer(&self.dir, &dato::<String>(v, "correo")?, self.ajuste("buscar_fotos", true)))),
             "poner_foto" => listo(fotos::poner(&self.dir, &dato::<String>(v, "correo")?, &dato::<String>(v, "datos")?)),
+            "drive_estado" => Ok(self.drive.estado()),
+            "drive_conectar" => self.drive.conectar(),
+            "drive_esperar" => self.drive.esperar(),
+            "drive_cancelar" => { self.drive.cancelar(); Ok(Value::Null) }
+            "drive_desconectar" => { self.drive.desconectar(); Ok(Value::Null) }
+            "drive_lista" => self.drive.lista(v),
+            "drive_traer" => self.drive.traer(v).and_then(|r| self.anexar(r).ok_or("No se pudo leer la copia.".into())),
             "ajustes" => Ok(self.ajustes.lock().unwrap().clone()),
             "ajustar" => {
                 let mut g = self.ajustes.lock().unwrap();
