@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.ClipData;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Insets;
 import android.net.MailTo;
@@ -115,7 +116,7 @@ public class Principal extends Activity {
         s.setGeolocationEnabled(false);
         s.setSupportMultipleWindows(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        s.setTextZoom(Math.min(s.getTextZoom(), 130));
+        s.setTextZoom(letra(getResources().getConfiguration()));
         if (Build.VERSION.SDK_INT >= 33) s.setAlgorithmicDarkeningAllowed(false);
         else s.setForceDark(WebSettings.FORCE_DARK_OFF);
         WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0);
@@ -130,6 +131,17 @@ public class Principal extends Activity {
         });
         raiz.addView(vista, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         vista.loadUrl(CASA + "/movil/index.html");
+    }
+
+    /** El tamaño de letra del teléfono, con un tope para que nada se corte. */
+    private static int letra(Configuration c) {
+        return Math.min(Math.round(c.fontScale * 100), 130);
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration c) {
+        super.onConfigurationChanged(c);
+        if (vista != null) vista.getSettings().setTextZoom(letra(c));
     }
 
     /** Lo que la interfaz puede pedir. Los correos se muestran en marcos sin permiso para ejecutar nada, así que no llegan aquí. */

@@ -199,7 +199,7 @@ def actualizar():
 def aspecto():
     toca("#barra [data-k=archivos]"); foto("29-archivos", 1); toca("#barra [data-k=mas]"); toca(".losa", "Modo claro"); foto("30-claro-mas", 1); toca("#barra [data-k=recibidos]"); foto("31-claro", 1)
     sh("settings put system accelerometer_rotation 0"); sh("settings put system user_rotation 1"); foto("32-horizontal", 3); sh("settings put system user_rotation 0"); time.sleep(2)
-    sh("settings put system font_scale 1.3"); foto("33-letra-grande", 3); sh("settings put system font_scale 1.0"); time.sleep(1.5)
+    sh("settings put system font_scale 1.3"); foto("33-letra-grande", 3); toca(".riel .tarjeta", "Certificación literal"); hay(".marco"); foto("33-letra-grande-correo", 2); toca("#contestar"); foto("33-letra-grande-contestar", 2.5); libre(); toca("#barra [data-k=mas]"); foto("33-letra-grande-mas", 1); toca("#barra [data-k=recibidos]"); sh("settings put system font_scale 1.0"); time.sleep(1.5)
     inicio(); sh(f"am force-stop {P}"); sh(f"am start -n {P}/.Principal"); foto("34-inicio", 0.25); foto("35-abriendo", 1); foto("35-abierta", 3); t = sh(f"am force-stop {P}; am start -W -n {P}/.Principal"); print(re.findall("TotalTime.*", t)); unir()
     sh("svc wifi disable; svc data disable"); time.sleep(3); ok("sin internet siguen los correos guardados", hay(".riel")); foto("36-sin-red", 2); sh("svc wifi enable; svc data enable")
     print(sh(f"dumpsys meminfo {P} | grep -E 'TOTAL PSS|TOTAL:'")); inicio()
