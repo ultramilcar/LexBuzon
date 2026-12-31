@@ -5,28 +5,50 @@ jobs:
   windows:
     runs-on: windows-latest
     timeout-minutes: 15
+    strategy: { fail-fast: false, matrix: { v: ["1.0.0", "1.1.0"] } }
     steps:
       - uses: actions/checkout@v5
       - shell: pwsh
         run: |
-          curl.exe -s -D cab.txt -o r.json -A LexBuzon https://api.github.com/repos/ultramilcar/LexBuzon/releases/latest; Get-Content cab.txt | Select-String "HTTP|cache|age|ratelimit-re"
-          (Get-Content r.json -Raw | ConvertFrom-Json).tag_name
-          curl.exe -sL -o i.exe https://github.com/ultramilcar/LexBuzon/releases/download/v1.0.0/LexBuzon-Instalador.exe
+          curl.exe -sL -o i.exe https://github.com/ultramilcar/LexBuzon/releases/download/v${{ matrix.v }}/LexBuzon-Instalador.exe
           Start-Process .\i.exe -ArgumentList "/S" -Wait
           pip install -q websocket-client
           foreach ($raiz in "HKCU:", "HKLM:") { $l = "$raiz\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"; New-Item -Force $l | Out-Null; New-ItemProperty -Force $l -Name "lexbuzon.exe" -Value "--remote-debugging-port=9222 --remote-allow-origins=*" | Out-Null }
-          Start-Process "$env:LOCALAPPDATA\LexBuzon\lexbuzon.exe"; Start-Sleep 15
+          $e = "$env:LOCALAPPDATA\LexBuzon\lexbuzon.exe"; "antes " + (Get-Item $e).VersionInfo.ProductVersion
+          Start-Process $e; Start-Sleep 15
           $env:PYTHONUTF8 = "1"; python pruebas/sondeo.py
+          Start-Sleep 45
+          "despues " + (Get-Item $e).VersionInfo.ProductVersion
+          "abierto " + [bool](Get-Process lexbuzon -ErrorAction SilentlyContinue)
   telefono:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
+        with: { ref: android-v1.0.0 }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21 }
       - run: |
-          curl -s -D - -o r.json -A LexBuzon "https://api.github.com/repos/ultramilcar/LexBuzon/releases?per_page=30" | grep -iE "HTTP|cache|age:|ratelimit-re"; jq -r '.[].tag_name' r.json
-          # Lo mismo que hace el teléfono, con las mismas clases de Java para la red.
-          cat > P.java <<'J'
-          import java.net.*; import java.io.*;
-          public class P { public static void main(String[] a) throws Exception { HttpURLConnection h = (HttpURLConnection) new URL("https://api.github.com/repos/ultramilcar/LexBuzon/releases?per_page=30").openConnection(); h.setRequestProperty("User-Agent", "LexBuzon"); System.out.println(h.getResponseCode()); String t = new String(h.getInputStream().readAllBytes()); System.out.println(t.length() + " " + t.contains("android-v1.1.0")); } }
-          J
-          java P.java
+          rustup toolchain install stable --profile minimal --no-self-update -t x86_64-linux-android; rustup default stable
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-35" "build-tools;35.0.0" >/dev/null || true
+          android/nativo.sh x86_64; DEPURABLE=1 android/construir.sh x86_64 /tmp/s.apk
+          keytool -genkeypair -keystore /tmp/p.p12 -storepass pruebas -alias p -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Pruebas"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks /tmp/p.p12 --ks-pass pass:pruebas --out /tmp/uno.apk /tmp/s.apk
+          pip install --break-system-packages -q websocket-client
+          cat > /tmp/s.py <<'P'
+          import json, subprocess, time, urllib.request, websocket
+          sh = lambda c: subprocess.run(["adb", "shell", c], capture_output=True, text=True).stdout.strip()
+          print(subprocess.run(["adb", "install", "/tmp/uno.apk"], capture_output=True, text=True).stdout); time.sleep(20)
+          P = "com.bernardofunes.lexbuzon"; print(sh(f"am start -W -n {P}/.Principal")); time.sleep(15)
+          subprocess.run(["adb", "forward", "tcp:9222", "localabstract:webview_devtools_remote_" + sh(f"pidof {P}")])
+          l = json.load(urllib.request.urlopen("http://127.0.0.1:9222/json")); w = websocket.create_connection([x for x in l if "movil" in x["url"]][0]["webSocketDebuggerUrl"], suppress_origin=True, timeout=60)
+          for q in ("version", "buscar_version"):
+              w.send(json.dumps({"id": 1, "method": "Runtime.evaluate", "params": {"expression": f"import(new URL('../nucleo.js',location.href).href).then(m=>m.sistema('{q}')).then(v=>JSON.stringify(v),e=>'ERROR '+(e?.message||e))", "awaitPromise": True}}))
+              while True:
+                  r = json.loads(w.recv())
+                  if r.get("id") == 1: break
+              print(q, r["result"]["result"].get("value"))
+          P
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules; sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with: { api-level: 33, target: google_apis, arch: x86_64, profile: pixel_6, cores: 4, emulator-options: "-no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none", script: python3 /tmp/s.py }

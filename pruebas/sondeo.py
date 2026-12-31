@@ -8,3 +8,5 @@ def js(e):
         if r.get("id") == 1: return r["result"]
 for q in ("version", "buscar_version"):
     print(q, json.dumps(js(f"import('/nucleo.js').then(m=>m.sistema('{q}')).then(v=>JSON.stringify(v),e=>'ERROR '+e)"), ensure_ascii=False))
+try: print("actualizar", js("import('/nucleo.js').then(m=>m.sistema('actualizar')).then(v=>JSON.stringify(v),e=>'ERROR '+e)"))
+except Exception as e: print("actualizar: se cerró para instalar", type(e).__name__)
