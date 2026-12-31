@@ -13,8 +13,8 @@ function Escritorio($nombre) {
   $img.Save("$cap\$nombre.png")
 }
 function Exigir($bien, $que) { if ($bien) { "bien: $que" } else { Escritorio "falla"; throw "MAL: $que" } }
-# Con la ventana oculta queda una auxiliar sin título, que no cuenta.
-function Ventana { Get-Process lexbuzon -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -like "*LexBuzon*" }
+# Con la ventana oculta quedan auxiliares internas, que no cuentan.
+function Ventana { Get-Process lexbuzon -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -cmatch "^(\(\d+\) )?LexBuzon$" }
 
 # Servidor de correo de prueba
 Invoke-WebRequest "https://repo1.maven.org/maven2/com/icegreen/greenmail-standalone/2.1.3/greenmail-standalone-2.1.3.jar" -OutFile greenmail.jar

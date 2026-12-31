@@ -14,7 +14,7 @@ use std::{
     collections::{HashMap, HashSet},
     path::Path,
     sync::{
-        atomic::{AtomicBool, AtomicI64, Ordering::Relaxed},
+        atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering::{Relaxed, SeqCst}},
         mpsc, Arc, Mutex, MutexGuard,
     },
     time::{Duration, Instant},
@@ -48,6 +48,9 @@ pub struct Motor {
     activa: AtomicI64,
     /// Correos que se acaban de mover o borrar aquí: no deben reaparecer si una revisión ya iba en camino.
     idos: Mutex<HashSet<(i64, u32)>>,
+    /// Cuenta el inicio y el fin de cada cambio de marcas: impar, hay uno en curso.
+    marcas: AtomicU64,
+    marcando: Mutex<()>,
     comun: Arc<Compartido>,
 }
 
@@ -75,6 +78,8 @@ impl Motor {
             vivo: AtomicBool::new(true),
             activa: AtomicI64::new(0),
             idos: Mutex::default(),
+            marcas: AtomicU64::new(0),
+            marcando: Mutex::default(),
             comun,
         });
         let a = m.clone();
@@ -329,6 +334,7 @@ impl Motor {
             g.execute("DELETE FROM mensajes WHERE carpeta=?", [c.id]).map_err(e)?;
             g.execute("UPDATE carpetas SET validez=? WHERE id=?", params![m.uid_validity, c.id]).map_err(e)?;
         }
+        let marcas_antes = self.marcas.load(SeqCst);
         let mut alla: HashMap<u32, (bool, bool, bool)> = HashMap::new();
         if m.exists > 0 {
             for f in s.uid_fetch("1:*", "(UID FLAGS)")?.iter() {
@@ -352,13 +358,15 @@ impl Motor {
                 let r = q.query_map([c.id], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))).map_err(e)?;
                 r.collect::<Result<_, _>>().map_err(e)?
             };
+            // Si aquí se marcó algo mientras el servidor respondía, lo leído ya es viejo: se deja para la revisión siguiente.
+            let al_dia = marcas_antes % 2 == 0 && self.marcas.load(SeqCst) == marcas_antes;
             for (u, (id, v, p, r)) in &aqui {
                 match alla.get(u) {
                     None => {
                         distinto = true;
                         t.execute("DELETE FROM mensajes WHERE id=?", [id]).map_err(e)?;
                     }
-                    Some(x) if *x != (*v, *p, *r) => {
+                    Some(x) if al_dia && *x != (*v, *p, *r) => {
                         distinto = true;
                         t.execute("UPDATE mensajes SET visto=?,pendiente=?,respondido=? WHERE id=?", params![x.0, x.1, x.2, id]).map_err(e)?;
                     }
@@ -724,10 +732,23 @@ impl Motor {
             "respondido" => ("\\Answered", "respondido"),
             _ => return Err("Marca desconocida".into()),
         };
-        for (c, uids) in self.ubicar(ids)? {
+        let grupos = self.ubicar(ids)?;
+        let _uno = seguro(&self.marcando);
+        self.marcas.fetch_add(1, SeqCst);
+        let r = self.marcar_grupos(&grupos, bandera, columna, valor);
+        self.marcas.fetch_add(1, SeqCst);
+        for (c, _) in &grupos {
+            self.avisar_revision(Senal::Carpeta(c.id));
+        }
+        self.cambio();
+        r
+    }
+
+    fn marcar_grupos(&self, grupos: &[(Carpeta, Vec<u32>)], bandera: &str, columna: &str, valor: bool) -> Res<()> {
+        for (c, uids) in grupos {
             for lote in uids.chunks(300) {
                 self.con_sesion(|s| {
-                    self.elegir(s, &c, false)?;
+                    self.elegir(s, c, false)?;
                     s.uid_store(conjunto(lote), format!("{}FLAGS.SILENT ({bandera})", if valor { '+' } else { '-' }))?;
                     Ok(())
                 })?;
@@ -737,7 +758,6 @@ impl Motor {
                 }
             }
         }
-        self.cambio();
         Ok(())
     }
 

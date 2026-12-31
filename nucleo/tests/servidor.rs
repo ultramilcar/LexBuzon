@@ -90,6 +90,18 @@ fn recorrido_completo() {
     w.select("INBOX").unwrap();
     assert_eq!(w.uid_search("FLAGGED SEEN").unwrap().len(), 1);
 
+    // Marcar mientras se revisa: nunca debe verse el estado anterior.
+    for i in 0..60 {
+        p.o("revisar", json!({})).unwrap();
+        std::thread::sleep(Duration::from_micros(i * 90));
+        p.o("marcar", json!({"ids": [id], "marca": "pendiente", "valor": i % 2 == 0})).unwrap();
+        for _ in 0..4 {
+            assert_eq!(p.lista("recibidos").iter().find(|m| m["id"] == id).unwrap()["pendiente"], i % 2 == 0, "vuelta {i}");
+            std::thread::sleep(Duration::from_millis(3));
+        }
+    }
+    p.o("marcar", json!({"ids": [id], "marca": "pendiente", "valor": true})).unwrap();
+
     // Orden: sin abrir y pendientes primero.
     let ids: Vec<Value> = p.lista("recibidos").iter().filter(|m| m["asunto"] != "Notificación" && m["asunto"] != "Correo 5").map(|m| m["id"].clone()).collect();
     p.o("marcar", json!({"ids": ids, "marca": "visto", "valor": true})).unwrap();
