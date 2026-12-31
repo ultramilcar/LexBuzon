@@ -198,16 +198,16 @@ def aspecto():
 
 adb("wait-for-device"); sh("while [ \"$(getprop sys.boot_completed)\" != 1 ]; do sleep 1; done", 200)
 for p in (9993, 9465, 8099): print(adb("reverse", f"tcp:{p}", f"tcp:{p}"))
-sh("settings put global hide_error_dialogs 1"); time.sleep(25); adb("logcat", "-c")
+sh("settings put global hide_error_dialogs 1"); time.sleep(25); adb("logcat", "-G", "16M"); adb("logcat", "-c")
 for f in pasos:
     print(f"\n── {f.__name__}", flush=True)
     try: f()
     except Exception as e:
-        traceback.print_exc(); malos.append(f"{f.__name__}: {e}"); foto(f"falla-{f.__name__}", 0.1)
+        traceback.print_exc(); print("  proceso:", sh(f"pidof {P}"), "| foco:", foco()[:200], "\n", "\n".join(re.findall(r"reason=.*|description=.*|timestamp=.*", sh(f"dumpsys activity exit-info {P}")))[:900]); malos.append(f"{f.__name__}: {e}"); foto(f"falla-{f.__name__}", 0.1)
         try:
             if "Principal" not in foco(): abrir()
             libre()
         except Exception: pass
-r = adb("logcat", "-d", "-v", "time"); open(f"{C}/registro.txt", "w").write("\n".join(l for l in r.splitlines() if re.search(r"AndroidRuntime|/ndroid.lexbuzon|LexBuzon|chromium|DEBUG|lowmemory", l)))
+r = adb("logcat", "-d", "-v", "time"); open(f"{C}/registro.txt", "w").write("\n".join(l for l in r.splitlines() if re.search(r"AndroidRuntime|lexbuzon|LexBuzon|chromium|DEBUG|lowmemory|ANR|am_", l) and not re.search(r"artd|ziparchive|StrictMode|cr_", l)))
 ok("ningún cierre inesperado", not re.search(r"FATAL EXCEPTION[^\n]*\n[^\n]*" + re.escape(P), r) and f">>> {P} <<<" not in r)
 print("\n" + ("\n".join(malos) or "TODO BIEN")); open(f"{C}/resultado.txt", "w").write("\n".join(malos) or "TODO BIEN"); sys.exit(bool(malos))
