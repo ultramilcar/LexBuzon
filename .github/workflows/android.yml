@@ -73,7 +73,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [35, 33]
+        api: [35, 34, 36]
+        vez: [1, 2]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
@@ -101,15 +102,15 @@ jobs:
           cores: 4
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none
-          script: python3 pruebas/telefono.py capturas
+          script: python3 pruebas/sondeo.py capturas
       - name: Guardar capturas
         if: always()
         run: |
           [ -d capturas ] || exit 0
-          cd capturas; git init -q -b capturas-android-${{ matrix.api }}
+          cd capturas; git init -q -b capturas-sondeo-${{ matrix.api }}-${{ matrix.vez }}
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A; git commit -qm "Capturas de $GITHUB_SHA (correos ficticios)"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" capturas-android-${{ matrix.api }}
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" capturas-sondeo-${{ matrix.api }}-${{ matrix.vez }}
 
   publicar:
     needs: telefono
