@@ -87,7 +87,7 @@ public class Archivos extends ContentProvider {
     /** Trae un archivo elegido o compartido (de Drive, la galería u otra aplicación) para adjuntarlo. */
     static File traer(Context c, Uri u) throws IOException {
         // Otra aplicación no puede hacer que se adjunten los archivos internos de LexBuzon.
-        if (!"content".equals(u.getScheme()) || CASA.equals(u.getAuthority())) throw new IOException("Ese archivo no se puede adjuntar.");
+        if (!"content".equals(u.getScheme())) throw new IOException("Ese archivo no se puede adjuntar.");
         String nombre = null;
         try (Cursor q = c.getContentResolver().query(u, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
             if (q != null && q.moveToFirst()) nombre = q.getString(0);

@@ -49,7 +49,7 @@ def js(e):
             return r["result"].get("value")
 # El último que esté a la vista: diálogo, pantalla de entrada o pantalla de arriba.
 BUSCA = """((s,t)=>{const v=e=>{const r=e.getBoundingClientRect();return r.width&&r.height&&getComputedStyle(e).visibility!=='hidden'&&!e.closest('.se-va')};
-const d=document.querySelector('dialog[open]');const l=[...(d||document).querySelectorAll(s)].filter(v).filter(e=>!t||e.textContent.includes(t));
+const d=document.querySelector('dialog[open]');const l=(d?.matches(s)?[d]:[...(d||document).querySelectorAll(s)]).filter(v).filter(e=>!t||e.textContent.includes(t));
 const p=[...document.querySelectorAll('#pantallas>.pantalla:not([hidden]):not(.se-va)')].at(-1);return l.find(e=>p?.contains(e))||l[0]})"""
 def hay(s, t="", seg=15):
     return hasta(lambda: js(f"!!{BUSCA}({json.dumps(s)},{json.dumps(t)})"), seg)
@@ -68,6 +68,13 @@ def desliza(t, a_la_derecha):
     sh(f"input swipe {x0:.0f} {y:.0f} {x1:.0f} {y:.0f} 350"); time.sleep(0.8)
 def escribe(t): sh("input text '" + t.replace(" ", "%s") + "'"); time.sleep(0.4)
 atras = lambda: (sh("input keyevent 4"), time.sleep(0.8))
+def sin_teclado():
+    if "mInputShown=true" in sh("dumpsys input_method"): atras()
+def libre():
+    """Vuelve a Recibidos descartando lo que esté a medias."""
+    for _ in range(10):
+        if js("(()=>{const d=document.querySelector('dialog[open]');if(d){([...d.querySelectorAll('button')].find(b=>b.textContent.includes('Descartar'))||d.querySelector('button[value=\"\"]')||d).click();return false}return !document.querySelector('#barra').hidden&&!!document.querySelector('#barra [data-k=recibidos].activo')&&document.querySelectorAll('#pantallas>.pantalla:not([hidden]):not(.se-va)').length===1&&document.querySelector('.eleccion')?.hidden!==false&&!document.querySelector('.pantalla:not([hidden]) [data-atras]')})()"): return
+        js("window.__atras()"); time.sleep(0.9)
 inicio = lambda: (sh("input keyevent 3"), time.sleep(1.5))
 def abrir(): sh(f"am start -W -n {P}/.Principal"); time.sleep(1); return unir()
 def boton_android(*textos, seg=12):
@@ -99,11 +106,11 @@ def entrada():
     t = sh(f"am start -W -n {P}/.Principal"); print(t); unir(); ok("abre en la pantalla para vincular el correo", hay("form")); foto("01-entrada", 1.5)
     toca("[name=nombre]"); escribe("Ana Ejemplo"); foto("02-teclado", 1)
     ok("el teclado no tapa el campo", js("document.activeElement.getBoundingClientRect().bottom<innerHeight && innerHeight<screen.height*0.8"))
-    toca("[name=correo]"); escribe("ana@prueba.test"); toca("[name=clave]"); escribe("mala"); atras()
+    toca("[name=correo]"); escribe("ana@prueba.test"); toca("[name=clave]"); escribe("mala"); sin_teclado()
     toca("summary")
     for k, v in dict(imap="127.0.0.1", puerto_imap="9993", smtp="127.0.0.1", puerto_smtp="9465").items(): js(f"document.querySelector('[name={k}]').value='{v}'")
     foto("03-avanzada"); toca("form .ancho"); hay(".error:not([hidden])"); foto("04-clave-mala"); ok("explica la contraseña incorrecta", "no aceptó" in js("document.querySelector('.error').textContent"))
-    js("document.querySelector('[name=clave]').value=''"); toca("[name=clave]"); escribe("clave-de-prueba"); atras(); toca("form .ancho"); ok("se vincula", hay("[data-modo]", seg=30)); foto("05-avisos", 2.5)
+    js("document.querySelector('[name=clave]').value=''"); toca("[name=clave]"); escribe("clave-de-prueba"); sin_teclado(); toca("form .ancho"); ok("se vincula", hay("[data-modo]", seg=30)); foto("05-avisos", 2.5)
     toca("[data-modo=instante]"); foto("06-permiso", 1.2)
     if int(sh("getprop ro.build.version.sdk")) >= 33: ok("Android pide permiso para avisar", boton_android("allow", "permitir"))
     foto("07-bateria", 1.2); ok("pide la excepción de batería", boton_android("allow", "permitir"))
@@ -120,7 +127,7 @@ def tarjetas():
     m = imap(); m.select("INBOX"); u = m.search(None, "SUBJECT", "entregado")[1][0].split()[0]; m.store(u, "+FLAGS", r"(\Deleted)"); m.expunge(); m.logout()
     ok("lo borrado en Spaceship desaparece del teléfono", hasta(lambda: not js(f"!!{BUSCA}('.riel','Su envío fue entregado')"), 25))
     toca(".riel", "Consulta sobre arrendamiento", largo=700); ok("mantener presionado elige", hay("#mover")); foto("11-eleccion"); atras()
-    ok("atrás quita la selección sin salir", not js("!!document.querySelector('#mover')") and P in foco())
+    ok("atrás quita la selección sin salir", js("document.querySelector('.eleccion').hidden") and P in foco())
 
 @paso
 def correo():
@@ -147,12 +154,10 @@ def enviar():
 
 @paso
 def desde_fuera():
-    sh("am start -a android.intent.action.SENDTO -d 'mailto:luis@prueba.test?subject=Desde%20un%20enlace' " + P); ok("una dirección de correo abre un mensaje nuevo", hay("#asunto") and hasta(lambda: js("document.querySelector('#asunto').value") == "Desde un enlace", 8)); foto("19-enlace", 2.5); atras(); foto("20-descartar", 0.5)
-    if js("!!document.querySelector('dialog[open]')"): toca("dialog button:not(.fuerte)")
-    time.sleep(1); n = re.search(r"_id=(\d+)", sh("content query --uri content://media/external/downloads --projection _id:_display_name --where \"_display_name='Partida de nacimiento.pdf'\""))
-    sh(f"am start -a android.intent.action.SEND -t application/pdf --eu android.intent.extra.STREAM content://media/external/downloads/{n[1]} -n {P}/.Principal"); ok("lo compartido desde otra aplicación queda adjunto", hay(".anexos .adjunto", "Partida", 20)); foto("21-compartido", 1); atras(); time.sleep(0.5)
-    if js("!!document.querySelector('dialog[open]')"): toca("dialog button:not(.fuerte)")
-    sh(f"am start -a android.intent.action.SEND -t application/pdf --eu android.intent.extra.STREAM file:///data/data/{P}/shared_prefs/lexbuzon.xml -n {P}/.Principal"); time.sleep(2.5); ok("otra aplicación no puede sacar archivos internos", not js("!!document.querySelector('.anexos .adjunto')")); foto("22-rechazado", 0.1)
+    sh("am start -a android.intent.action.SENDTO -d 'mailto:luis@prueba.test?subject=Desde%20un%20enlace' " + P); ok("una dirección de correo abre un mensaje nuevo", hay("#asunto") and hasta(lambda: js("document.querySelector('#asunto').value") == "Desde un enlace", 8)); foto("19-enlace", 2.5); sin_teclado(); atras(); foto("20-descartar", 0.5); ok("atrás pregunta antes de perder un mensaje", js("!!document.querySelector('dialog[open]')")); libre()
+    n = re.search(r"_id=(\d+)", sh("content query --uri content://media/external/downloads --projection _id:_display_name --where \"_display_name='Partida de nacimiento.pdf'\""))
+    sh(f"am start -a android.intent.action.SEND -t application/pdf --eu android.intent.extra.STREAM content://media/external/downloads/{n[1]} -n {P}/.Principal"); ok("lo compartido desde otra aplicación queda adjunto", hay(".anexos .adjunto", "Partida", 20)); foto("21-compartido", 1); libre()
+    sh(f"am start -a android.intent.action.SEND -t application/pdf --eu android.intent.extra.STREAM file:///data/data/{P}/shared_prefs/lexbuzon.xml -n {P}/.Principal"); ok("otra aplicación no puede sacar archivos internos", hay(".aviso", "no se puede adjuntar", 10) and not js("!!document.querySelector('.anexos .adjunto')")); foto("22-rechazado", 0.1); libre()
 
 @paso
 def avisos():
@@ -200,8 +205,8 @@ for f in pasos:
     except Exception as e:
         traceback.print_exc(); malos.append(f"{f.__name__}: {e}"); foto(f"falla-{f.__name__}", 0.1)
         try:
-            if P not in foco(): abrir()
-            for _ in range(4): js("document.querySelector('dialog[open]')?.close()"); js("window.__atras()"); time.sleep(0.6)
+            if "Principal" not in foco(): abrir()
+            libre()
         except Exception: pass
 r = adb("logcat", "-d", "-v", "time"); open(f"{C}/registro.txt", "w").write("\n".join(l for l in r.splitlines() if re.search(r"AndroidRuntime|/ndroid.lexbuzon|LexBuzon|chromium|DEBUG|lowmemory", l)))
 ok("ningún cierre inesperado", not re.search(r"FATAL EXCEPTION[^\n]*\n[^\n]*" + re.escape(P), r) and f">>> {P} <<<" not in r)
