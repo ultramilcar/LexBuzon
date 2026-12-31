@@ -102,15 +102,19 @@ export function aviso(texto, tipo = "") {
 }
 export const mal = (e) => aviso(typeof e === "string" ? e : e?.message || "Algo falló. Intente de nuevo.", "mal");
 
+let pendiente = null;
 /** Pregunta con botones; devuelve el valor del elegido o null. */
 export function preguntar({ titulo, texto = "", html = "", botones, alAbrir }) {
   const d = $("#dialogo");
+  pendiente?.(null);
   if (d.open) d.close();
   d.innerHTML = `<form method="dialog"><h2>${esc(titulo)}</h2>${texto ? `<p>${esc(texto)}</p>` : ""}${html}
     <div class="botones"><button value="" class="boton">Cancelar</button>${botones.map((b) => `<button value="${b.valor}" class="boton ${b.clase ?? "fuerte"}">${esc(b.texto)}</button>`).join("")}</div></form>`;
   return new Promise((r) => {
+    const yo = pendiente = (v) => { if (pendiente === yo) pendiente = null; r(v); };
     d.returnValue = "";
-    d.onclose = () => r(d.returnValue || null);
+    // El aviso de cierre llega un instante después: si es de la pregunta anterior, no debe contestar esta.
+    d.onclose = () => { if (!d.open) yo(d.returnValue || null); };
     d.onclick = (e) => { if (e.target === d) d.close(); };
     d.showModal();
     alAbrir ? alAbrir(d) : $(".botones .boton:last-child", d).focus();

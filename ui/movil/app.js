@@ -51,6 +51,7 @@ export async function volver(sinPreguntar) {
     return true;
   }
   if (!sinPreguntar && v.salir && !(await v.salir())) return true;
+  if (p.at(-1) !== v) return true;
   p.pop();
   const abajo = p.at(-1);
   abajo.n.hidden = false;

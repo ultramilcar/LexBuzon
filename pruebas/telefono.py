@@ -73,7 +73,7 @@ def sin_teclado():
 def libre():
     """Vuelve a Recibidos descartando lo que esté a medias."""
     for _ in range(10):
-        r = js("(()=>{const d=document.querySelector('dialog[open]');if(d){([...d.querySelectorAll('button')].find(b=>b.textContent.includes('Descartar'))||d.querySelector('button[value=\"\"]')||d).click();return false}return !document.querySelector('#barra').hidden&&!!document.querySelector('#barra [data-k=recibidos].activo')&&document.querySelectorAll('#pantallas>.pantalla:not([hidden]):not(.se-va)').length===1&&document.querySelector('.eleccion')?.hidden!==false&&!document.querySelector('.pantalla:not([hidden]) [data-atras]')})()")
+        r = js("(()=>{const d=document.querySelector('dialog[open]');if(d){([...d.querySelectorAll('button')].find(b=>b.textContent.includes('Descartar'))||d.querySelector('button[value=\"\"]')||d).click();return 'clic'}return !document.querySelector('#barra').hidden&&!!document.querySelector('#barra [data-k=recibidos].activo')&&document.querySelectorAll('#pantallas>.pantalla:not([hidden]):not(.se-va)').length===1&&document.querySelector('.eleccion')?.hidden!==false&&!document.querySelector('.pantalla:not([hidden]) [data-atras]')})()")
         if r is True: return
         if r != "clic": js("window.__atras()")
         time.sleep(1)
